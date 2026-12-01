@@ -183,8 +183,11 @@ pub mod sidebar_layout {
     pub const DEVICE_IMAGE_WIDTH: f32 = 40.0;
     pub const DEVICE_IMAGE_HEIGHT: f32 = 32.0;
     pub const DEVICE_LABEL_LEFT: f32 = 71.0;
+    pub const DEVICE_LABEL_RIGHT_PAD: f32 = 8.0;
     pub const DEVICE_LABEL_TOP: f32 = 137.0;
     pub const DEVICE_FONT: f32 = 17.0;
+    pub const DEVICE_FONT_MIN: f32 = 14.0;
+    pub const DEVICE_FONT_STEP: f32 = 0.5;
     pub const ITEM_TOP: f32 = 178.0;
     pub const ITEM_STEP: f32 = 42.4;
     pub const ITEM_HEIGHT: f32 = 41.0;

@@ -126,8 +126,9 @@ just release      # bump the version, build and publish a GitHub release
 
 `just dev-sim <id>` opens the app as if that tablet were connected, using
 its USB product ID in hex (for example `just dev-sim 0314`). Without an ID
-it simulates an Intuos S (`0374`). Each listed model uses its own tablet
-artwork and the corresponding Intuos Pen, Wacom One Pen, Pro Pen 2 or Grip Pen.
+it simulates an Intuos S (`0374`). The app shows tablet artwork and the
+corresponding Intuos Pen, Wacom One Pen, Pro Pen 2 or Grip Pen. One by Wacom
+models share the Wacom One tablet artwork and use the Intuos Pen illustration.
 Intuos Pro 2013 uses its ExpressKeys panel on the key configuration page.
 
 | Model | Product IDs |
@@ -136,6 +137,10 @@ Intuos Pro 2013 uses its ExpressKeys panel on the key configuration page.
 | Intuos M CTL-6100 | `0375` |
 | Intuos S CTL-4100WL | `0376`, `0377`, `03c6` |
 | Intuos M CTL-6100WL | `0378`, `0379`, `03c8` |
+| One by Wacom S CTL-472 | `037a` |
+| One by Wacom S CTL-471 | `0300` |
+| One by Wacom M CTL-672 | `037b` |
+| One by Wacom M CTL-671 | `0301` |
 | Wacom One S CTC4110WL | `0100`, `0101`, `0104` |
 | Wacom One M CTC6110WL | `0102`, `0103`, `0105` |
 | Wacom One 12 DTC121 | `03ce` |

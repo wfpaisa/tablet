@@ -144,7 +144,7 @@ fn devices_screenshots() {
             .save(out.join(format!("{name}.png")))
             .unwrap();
     }
-    // Intuos Pro 2013 artwork (no reference capture).
+    // Per-model captures for visual review.
     for (name, product, page, ring_open) in [
         ("classic-dark-devices-mapping-ctl6100", 0x0375, 2, None),
         (
@@ -177,6 +177,10 @@ fn devices_screenshots() {
         ("classic-dark-devices-overview-ctl6100", 0x0375, 6, None),
         ("classic-dark-devices-pen-ctl6100", 0x0375, 0, None),
         ("classic-dark-devices-expresskeys-ctl6100", 0x0375, 1, None),
+        ("classic-dark-devices-overview-ctl472", 0x037a, 6, None),
+        ("classic-dark-devices-pen-ctl472", 0x037a, 0, None),
+        ("classic-dark-devices-mapping-ctl472", 0x037a, 2, None),
+        ("classic-dark-devices-mapping-ctl672", 0x037b, 2, None),
         ("classic-dark-devices-overview-ctc4110", 0x0100, 6, None),
         ("classic-dark-devices-pen-ctc4110", 0x0100, 0, None),
         ("classic-dark-devices-overview-dtc121", 0x03ce, 6, None),

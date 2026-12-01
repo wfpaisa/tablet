@@ -66,14 +66,17 @@ impl ClassicText for &str {
                 continue;
             }
             let tail = &self[index + 5..];
-            if tail
+            let wacom_one = tail
                 .get(..4)
                 .is_some_and(|s| s.eq_ignore_ascii_case(" one"))
                 && !tail[4..]
                     .chars()
                     .next()
-                    .is_some_and(|c| c.is_ascii_alphanumeric() || c == '_')
-            {
+                    .is_some_and(|c| c.is_ascii_alphanumeric() || c == '_');
+            let one_by_wacom = self
+                .get(index.saturating_sub("one by ".len())..index)
+                .is_some_and(|s| s.eq_ignore_ascii_case("one by "));
+            if wacom_one || one_by_wacom {
                 continue;
             }
             result.push_str(&self[start..index]);
@@ -110,6 +113,9 @@ mod tests {
     fn fallback_and_debrand() {
         let l = Locale::new("en");
         assert_eq!(l.t("Wacom Pen"), "Tablet Pen");
+        assert_eq!(l.t("One by Wacom S"), "One by Wacom S");
+        assert_eq!(l.t("ONE BY WACOM"), "ONE BY WACOM");
+        assert_eq!(l.t("by Wacom"), "by Tablet");
         assert_eq!(l.t("Tip feel"), "Pressure to click");
         assert_ne!(Locale::new("es").t("Devices"), "Devices");
         assert_eq!(

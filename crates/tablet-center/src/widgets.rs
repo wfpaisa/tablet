@@ -121,6 +121,41 @@ pub fn text(ui: &Ui, x: f32, y: f32, s: &str, size: f32, color: egui::Color32) {
     ui.painter()
         .text(pos2(x, y), Align2::LEFT_TOP, s, t::font(size), color);
 }
+
+/// Fits a centered single-line label by shrinking it before adding an ellipsis.
+pub fn text_fit(
+    ui: &Ui,
+    mut pos: egui::Pos2,
+    s: &str,
+    size: f32,
+    min_size: f32,
+    color: egui::Color32,
+    max_width: f32,
+) {
+    let painter = ui.painter();
+    let mut fitted_size = size;
+    let galley = loop {
+        let font = t::font(fitted_size);
+        let job = egui::text::LayoutJob::simple_singleline(s.into(), font.clone(), color);
+        let galley = painter.layout_job(job);
+        if galley.size().x <= max_width {
+            break galley;
+        }
+        if fitted_size <= min_size {
+            let mut job = egui::text::LayoutJob::simple_singleline(s.into(), font, color);
+            job.wrap = egui::text::TextWrapping::truncate_at_width(max_width);
+            break painter.layout_job(job);
+        }
+        fitted_size = (fitted_size - t::sidebar_layout::DEVICE_FONT_STEP).max(min_size);
+    };
+    if fitted_size < size {
+        let original = t::font(size);
+        let fitted = t::font(fitted_size);
+        pos.y += ui.fonts_mut(|f| (f.row_height(&original) - f.row_height(&fitted)) / 2.0);
+    }
+    painter.galley(pos, galley, color);
+}
+
 /// Single-line text box filling `r`: rounded, bordered (accent while focused)
 /// and with its text centered vertically. Keeps at most `max_chars` characters.
 pub fn text_field(

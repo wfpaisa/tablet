@@ -578,6 +578,7 @@ pub fn wacom_vendor(vendor: u16) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Family {
     IntuosS, IntuosSWireless, IntuosM, IntuosMWireless,
+    OneByWacomS, OneByWacomM,
     OneS, OneM, One12, One13Touch,
     ProS, ProM, ProL, Pro2013S, Pro2013M, Pro2013L,
 }
@@ -586,7 +587,7 @@ impl Family {
     pub fn express_keys(self) -> usize {
         use Family::*;
         match self {
-            OneS | OneM | One12 | One13Touch => 0,
+            OneByWacomS | OneByWacomM | OneS | OneM | One12 | One13Touch => 0,
             ProS | Pro2013S => 6,
             ProM | ProL | Pro2013M | Pro2013L => 8,
             IntuosS | IntuosSWireless | IntuosM | IntuosMWireless => 4,
@@ -626,6 +627,10 @@ pub const MODELS: &[Model] = &[
     Model { ids: &[0x0375], name: "Intuos M", number: "CTL-6100", family: Family::IntuosM },
     Model { ids: &[0x0376, 0x0377, 0x03c6], name: "Intuos S", number: "CTL-4100WL", family: Family::IntuosSWireless },
     Model { ids: &[0x0378, 0x0379, 0x03c8], name: "Intuos M", number: "CTL-6100WL", family: Family::IntuosMWireless },
+    Model { ids: &[0x037a], name: "One by Wacom S", number: "CTL-472", family: Family::OneByWacomS },
+    Model { ids: &[0x0300], name: "One by Wacom S", number: "CTL-471", family: Family::OneByWacomS },
+    Model { ids: &[0x037b], name: "One by Wacom M", number: "CTL-672", family: Family::OneByWacomM },
+    Model { ids: &[0x0301], name: "One by Wacom M", number: "CTL-671", family: Family::OneByWacomM },
     Model { ids: &[0x0100, 0x0101, 0x0104], name: "Wacom One S", number: "CTC4110WL", family: Family::OneS },
     Model { ids: &[0x0102, 0x0103, 0x0105], name: "Wacom One M", number: "CTC6110WL", family: Family::OneM },
     Model { ids: &[0x03ce], name: "Wacom One 12", number: "DTC121", family: Family::One12 },
@@ -983,6 +988,21 @@ mod tests {
         assert!(own_screen(&displays[..1]).is_none());
         let old: Config = serde_json::from_str("{}").unwrap();
         assert!(old.touch.enabled, "touch stays on for old configs");
+    }
+
+    #[test]
+    fn one_by_wacom_models_are_recognised_without_express_keys() {
+        for (product, name, number) in [
+            (0x037a, "One by Wacom S", "CTL-472"),
+            (0x0300, "One by Wacom S", "CTL-471"),
+            (0x037b, "One by Wacom M", "CTL-672"),
+            (0x0301, "One by Wacom M", "CTL-671"),
+        ] {
+            assert_eq!(model(product).map(|m| (m.name, m.number)), Some((name, number)));
+            assert_eq!(express_key_count(product), 0);
+            assert!(!wireless_model(product));
+            assert!(!pen_display(product));
+        }
     }
 
     #[test]

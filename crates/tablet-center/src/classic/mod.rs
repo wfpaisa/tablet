@@ -8,7 +8,7 @@ use crate::theme::frame_layout;
 use crate::theme::sidebar_layout as layout;
 use crate::{
     assets, theme as t,
-    widgets::{click, rect, text},
+    widgets::{click, rect, text, text_fit},
 };
 use egui::{pos2, Align2, Stroke, StrokeKind, Ui};
 /// Left column shared by every tab: the Devices | Shortcuts switch on top,
@@ -202,13 +202,16 @@ pub fn sidebar(
     {
         *page = 6;
     }
-    text(
+    text_fit(
         ui,
-        layout::DEVICE_LABEL_LEFT,
-        layout::DEVICE_LABEL_TOP,
+        pos2(layout::DEVICE_LABEL_LEFT, layout::DEVICE_LABEL_TOP),
         name,
         layout::DEVICE_FONT,
+        layout::DEVICE_FONT_MIN,
         t::TEXT,
+        layout::LEFT + layout::ITEM_WIDTH
+            - layout::DEVICE_LABEL_LEFT
+            - layout::DEVICE_LABEL_RIGHT_PAD,
     );
     let mut items = vec![(0, 3, "Pen")];
     if device.is_none_or(|d| tablet_config::express_key_count(d.product) > 0) {
