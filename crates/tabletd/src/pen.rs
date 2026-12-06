@@ -343,11 +343,14 @@ impl PenProcessor {
             self.set_pan(|s| s.pad_gesture = pad_gesture);
         }
         let mut moved = false;
-        // The Wacom driver reports x = y = 0 as the pen leaves; keep the
-        // last real position (it is where the mouse pointer goes next).
-        let leaving = frame
-            .iter()
-            .any(|e| e.event_type() == EventType::KEY && e.code() == KeyCode::BTN_TOOL_PEN.0 && e.value() == 0);
+        // The Wacom driver reports x = y = 0 as the pen (or an Intuos4
+        // puck) leaves; keep the last real position (it is where the mouse
+        // pointer goes next).
+        let leaving = frame.iter().any(|e| {
+            e.event_type() == EventType::KEY
+                && e.value() == 0
+                && [KeyCode::BTN_TOOL_PEN, KeyCode::BTN_TOOL_MOUSE, KeyCode::BTN_TOOL_LENS].contains(&KeyCode(e.code()))
+        });
 
         for ev in frame {
             match ev.event_type() {
@@ -1516,6 +1519,19 @@ mod tests {
         let out = p.process_frame(&[key(KeyCode::BTN_TOOL_PEN, false), abs(Abs::ABS_X, 0), abs(Abs::ABS_Y, 0)], None);
         assert_eq!(has(&out.pen, EventType::ABSOLUTE, Abs::ABS_X.0), None);
         assert_eq!((p.x, p.y), (500, 600));
+    }
+
+    #[test]
+    fn puck_buttons_and_wheel_pass_through_and_leaving_keeps_the_position() {
+        let mut p = proc();
+        p.process_frame(&[key(KeyCode::BTN_TOOL_MOUSE, true), abs(Abs::ABS_X, 700), abs(Abs::ABS_Y, 800)], None);
+        let out = p.process_frame(&[key(KeyCode::BTN_LEFT, true), rel(Rel::REL_WHEEL, -1)], None);
+        assert_eq!(has(&out.pen, EventType::KEY, KeyCode::BTN_LEFT.0), Some(1));
+        assert_eq!(has(&out.pen, EventType::RELATIVE, Rel::REL_WHEEL.0), Some(-1));
+        let out = p.process_frame(&[key(KeyCode::BTN_TOOL_MOUSE, false), abs(Abs::ABS_X, 0), abs(Abs::ABS_Y, 0)], None);
+        assert_eq!(has(&out.pen, EventType::KEY, KeyCode::BTN_TOOL_MOUSE.0), Some(0));
+        assert_eq!(has(&out.pen, EventType::ABSOLUTE, Abs::ABS_X.0), None);
+        assert_eq!((p.x, p.y), (700, 800));
     }
 
     #[test]

@@ -201,6 +201,8 @@ fn devices_screenshots() {
         ("classic-dark-devices-expresskeys-pth451", 0x0314, 1, None),
         ("classic-dark-devices-expresskeys-pth651", 0x0315, 1, None),
         ("classic-dark-devices-touchring-pth451", 0x0314, 8, None),
+        ("classic-dark-devices-overview-ptk640", 0x00b9, 6, None),
+        ("classic-dark-devices-expresskeys-ptk640", 0x00b9, 1, None),
         (
             "classic-dark-devices-touchring-pth451-menu",
             0x0314,

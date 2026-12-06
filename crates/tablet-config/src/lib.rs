@@ -641,6 +641,12 @@ pub const MODELS: &[Model] = &[
     Model { ids: &[0x0314], name: "Intuos Pro S", number: "PTH-451", family: Family::Pro2013S },
     Model { ids: &[0x0315], name: "Intuos Pro M", number: "PTH-651", family: Family::Pro2013M },
     Model { ids: &[0x0317], name: "Intuos Pro L", number: "PTH-851", family: Family::Pro2013L },
+    // Intuos4 shares the Pro 2013 pad: ring centre on BTN_0, then 6 or 8 keys.
+    Model { ids: &[0x00b8], name: "Intuos4 S", number: "PTK-440", family: Family::Pro2013S },
+    Model { ids: &[0x00b9], name: "Intuos4 M", number: "PTK-640", family: Family::Pro2013M },
+    Model { ids: &[0x00bc, 0x00bd], name: "Intuos4 WL", number: "PTK-540WL", family: Family::Pro2013M },
+    Model { ids: &[0x00ba], name: "Intuos4 L", number: "PTK-840", family: Family::Pro2013L },
+    Model { ids: &[0x00bb], name: "Intuos4 XL", number: "PTK-1240", family: Family::Pro2013L },
 ];
 
 pub fn model(product: u16) -> Option<&'static Model> {
@@ -988,6 +994,23 @@ mod tests {
         assert!(own_screen(&displays[..1]).is_none());
         let old: Config = serde_json::from_str("{}").unwrap();
         assert!(old.touch.enabled, "touch stays on for old configs");
+    }
+
+    #[test]
+    fn intuos4_models_use_the_touch_ring_pad() {
+        for (product, name, keys) in [
+            (0x00b8, "Intuos4 S", 6),
+            (0x00b9, "Intuos4 M", 8),
+            (0x00ba, "Intuos4 L", 8),
+            (0x00bb, "Intuos4 XL", 8),
+            (0x00bc, "Intuos4 WL", 8),
+            (0x00bd, "Intuos4 WL", 8),
+        ] {
+            assert_eq!(model(product).map(|m| m.name), Some(name));
+            assert_eq!(express_key_count(product), keys);
+            assert!(has_touch_ring(product));
+            assert_eq!(first_express_key(product), 1);
+        }
     }
 
     #[test]

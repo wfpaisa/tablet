@@ -130,6 +130,10 @@ it simulates an Intuos S (`0374`). The app shows tablet artwork and the
 corresponding Intuos Pen, Wacom One Pen, Pro Pen 2 or Grip Pen. One by Wacom
 models share the Wacom One tablet artwork and use the Intuos Pen illustration.
 Intuos Pro 2013 uses its ExpressKeys panel on the key configuration page.
+Intuos4 tablets have the same touch ring and ExpressKeys layout, so they
+share the Intuos Pro 2013 artwork and Grip Pen. The Intuos4 / Intuos Pro
+2013 mouse (puck) and its wheel work as a regular tablet mouse; its buttons
+are not configurable yet.
 
 | Model | Product IDs |
 |---|---|
@@ -151,6 +155,11 @@ Intuos Pro 2013 uses its ExpressKeys panel on the key configuration page.
 | Intuos Pro S PTH-451 (2013) | `0314` |
 | Intuos Pro M PTH-651 (2013) | `0315` |
 | Intuos Pro L PTH-851 (2013) | `0317` |
+| Intuos4 S PTK-440 | `00b8` |
+| Intuos4 M PTK-640 | `00b9` |
+| Intuos4 WL PTK-540WL | `00bc`, `00bd` |
+| Intuos4 L PTK-840 | `00ba` |
+| Intuos4 XL PTK-1240 | `00bb` |
 
 Review screenshots at 1100×720 and 1100×1600 against `docs/reference/`.
 Check text, layout, colors and icons visually as well as the reported image

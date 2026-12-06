@@ -77,6 +77,7 @@ const SYNTH_KEYBOARD: u16 = 0x5703;
 const SYNTH_RELATIVE: u16 = 0x5704;
 
 /// Clone of the physical pen's keys, axes and properties, minus MSC_SERIAL.
+/// Relative axes come along for the Intuos4 / Pro 2013 puck's wheel.
 /// With the real serial libinput treats both pens as one shared tool, and
 /// mutter keeps a single "current tablet" for it: proximity seen on the
 /// physical tablet (before our grab) then desyncs it and a later proximity
@@ -90,6 +91,9 @@ pub fn virtual_pen(pen: &Device) -> io::Result<VirtualDevice> {
         .with_properties(pen.properties())?;
     if let Some(keys) = pen.supported_keys() {
         builder = builder.with_keys(keys)?;
+    }
+    if let Some(rel) = pen.supported_relative_axes() {
+        builder = builder.with_relative_axes(rel)?;
     }
     for (axis, info) in pen.get_absinfo()? {
         builder = builder.with_absolute_axis(&UinputAbsSetup::new(axis, info))?;
