@@ -110,9 +110,15 @@ pub struct PenProcessor {
     /// Whether the virtual pen is in proximity, as far as the desktop knows.
     /// Mouse mode keeps it out.
     virtual_proximity: bool,
+    /// An Intuos4 / Pro 2013 puck is in proximity (see [`PenProcessor::puck_frame`]).
+    puck: bool,
 }
 
 const WHEEL_NOTCH: i32 = 120;
+
+/// The puck's buttons, all of which the virtual pointer has.
+const PUCK_BUTTONS: [KeyCode; 5] =
+    [KeyCode::BTN_LEFT, KeyCode::BTN_RIGHT, KeyCode::BTN_MIDDLE, KeyCode::BTN_SIDE, KeyCode::BTN_EXTRA];
 
 /// Joystick state, in tablet counts since the tip touched down (or since the
 /// last reversal).
@@ -190,6 +196,7 @@ impl PenProcessor {
             sent_touch: false,
             sent_pressure: 0,
             virtual_proximity: false,
+            puck: false,
         }
     }
 
@@ -329,6 +336,9 @@ impl PenProcessor {
     /// `pad_gesture` is the gesture of a held ExpressKey, if any.
     pub fn process_frame(&mut self, frame: &[InputEvent], pad_gesture: Option<Gesture>) -> Output {
         let mut out = Output::default();
+        if self.puck_frame(frame, &mut out) {
+            return out;
+        }
         if self.previous_mode != self.config.pen.mode {
             if self.previous_mode != PenMode::Pen && self.sent_touch {
                 out.mouse.push(vec![key(KeyCode::BTN_LEFT, false)]);
@@ -479,22 +489,8 @@ impl PenProcessor {
         let relative = self.config.pen.mode == PenMode::Relative;
         // Like a mouse: the hovering pen moves the cursor; leaving proximity
         // and coming back elsewhere does not.
-        let delta = if relative && self.in_proximity && !self.panning() {
-            self.relative_last.replace((self.x, self.y)).map(|(x, y)| self.delta_mm(x, y))
-        } else { self.relative_last = None; None };
-        let mut frame = Vec::new();
-        if let Some((dx, dy)) = delta {
-            let settings = &self.config.pen.relative;
-            let speed = f64::from(settings.speed.clamp(1, 7)) * 2.0;
-            let acceleration = f64::from(settings.acceleration.clamp(1, 7) - 1);
-            let gain = speed * (1.0 + acceleration * dx.hypot(dy) * 0.15);
-            let scale = if self.precision_anchor.is_some() { f64::from(self.config.precision.scale.max(2)) } else { 1.0 };
-            self.relative_rest.0 += dx * gain / scale;
-            self.relative_rest.1 += dy * gain / scale;
-            for (axis, value) in [(Rel::REL_X, take_whole(&mut self.relative_rest.0)), (Rel::REL_Y, take_whole(&mut self.relative_rest.1))] {
-                if value != 0 { frame.push(rel(axis, value)); }
-            }
-        }
+        let tracking = relative && self.in_proximity && !self.panning();
+        let mut frame = self.relative_motion(tracking);
         for ev in std::mem::take(&mut out.pen) {
             match (ev.event_type(), ev.code()) {
                 (EventType::ABSOLUTE, c) if c == Abs::ABS_X.0 || c == Abs::ABS_Y.0 => { if !relative { frame.push(ev); } },
@@ -511,6 +507,85 @@ impl PenProcessor {
         if !frame.is_empty() {
             out.mouse.insert(0, frame);
         }
+    }
+
+    /// Relative mode: counts for the relative mouse from the motion since the
+    /// last call, while `tracking`; otherwise forgets the last position.
+    fn relative_motion(&mut self, tracking: bool) -> Vec<InputEvent> {
+        let delta = if tracking {
+            self.relative_last.replace((self.x, self.y)).map(|(x, y)| self.delta_mm(x, y))
+        } else { self.relative_last = None; None };
+        let mut frame = Vec::new();
+        if let Some((dx, dy)) = delta {
+            let settings = &self.config.pen.relative;
+            let speed = f64::from(settings.speed.clamp(1, 7)) * 2.0;
+            let acceleration = f64::from(settings.acceleration.clamp(1, 7) - 1);
+            let gain = speed * (1.0 + acceleration * dx.hypot(dy) * 0.15);
+            let scale = if self.precision_anchor.is_some() { f64::from(self.config.precision.scale.max(2)) } else { 1.0 };
+            self.relative_rest.0 += dx * gain / scale;
+            self.relative_rest.1 += dy * gain / scale;
+            for (axis, value) in [(Rel::REL_X, take_whole(&mut self.relative_rest.0)), (Rel::REL_Y, take_whole(&mut self.relative_rest.1))] {
+                if value != 0 { frame.push(rel(axis, value)); }
+            }
+        }
+        frame
+    }
+
+    /// The Intuos4 / Pro 2013 puck is a mouse: its position, its five
+    /// buttons and its wheel go to the virtual pointer, never to the virtual
+    /// pen. As a tablet tool mutter turned every button into a left click
+    /// and apps without tablet wheel support (Chrome) ignored the wheel.
+    /// Returns false when the frame belongs to the pen.
+    fn puck_frame(&mut self, frame: &[InputEvent], out: &mut Output) -> bool {
+        let tool = frame.iter().rev().find(|e| {
+            e.event_type() == EventType::KEY
+                && [KeyCode::BTN_TOOL_MOUSE, KeyCode::BTN_TOOL_LENS].contains(&KeyCode(e.code()))
+        });
+        let leaving = tool.is_some_and(|e| e.value() == 0);
+        if let Some(e) = tool {
+            self.puck = e.value() != 0;
+        }
+        if !self.puck && !leaving {
+            return false;
+        }
+        let relative = self.relative_mode();
+        let hi_res = frame.iter().any(|e| {
+            e.event_type() == EventType::RELATIVE && matches!(Rel(e.code()), Rel::REL_WHEEL_HI_RES | Rel::REL_HWHEEL_HI_RES)
+        });
+        let mut moved = false;
+        let mut rest = Vec::new();
+        for ev in frame {
+            match (ev.event_type(), ev.code()) {
+                (EventType::ABSOLUTE, c) if !leaving && c == Abs::ABS_X.0 => (self.x, moved) = (ev.value(), true),
+                (EventType::ABSOLUTE, c) if !leaving && c == Abs::ABS_Y.0 => (self.y, moved) = (ev.value(), true),
+                (EventType::KEY, c) if PUCK_BUTTONS.iter().any(|b| b.0 == c) => rest.push(key(KeyCode(c), ev.value() != 0)),
+                (EventType::RELATIVE, c) => match Rel(c) {
+                    Rel::REL_WHEEL | Rel::REL_HWHEEL | Rel::REL_WHEEL_HI_RES | Rel::REL_HWHEEL_HI_RES => {
+                        rest.push(*ev);
+                        // libinput reads only hi-res wheels from a device
+                        // that has them, as the virtual pointer does.
+                        let fine = match Rel(c) { Rel::REL_WHEEL => Some(Rel::REL_WHEEL_HI_RES), Rel::REL_HWHEEL => Some(Rel::REL_HWHEEL_HI_RES), _ => None };
+                        if let (Some(fine), false) = (fine, hi_res) {
+                            rest.push(rel(fine, ev.value() * WHEEL_NOTCH));
+                        }
+                    }
+                    _ => {}
+                },
+                _ => {}
+            }
+        }
+        let mut events = if relative {
+            self.relative_motion(self.puck)
+        } else if moved {
+            vec![abs(Abs::ABS_X, self.x), abs(Abs::ABS_Y, self.y)]
+        } else {
+            Vec::new()
+        };
+        events.extend(rest);
+        if !events.is_empty() {
+            out.mouse.push(events);
+        }
+        true
     }
 
     /// Pen mode: forward proximity, and bring the virtual pen back in if
@@ -1522,16 +1597,23 @@ mod tests {
     }
 
     #[test]
-    fn puck_buttons_and_wheel_pass_through_and_leaving_keeps_the_position() {
+    fn puck_drives_the_pointer_with_its_five_buttons_and_wheel() {
         let mut p = proc();
-        p.process_frame(&[key(KeyCode::BTN_TOOL_MOUSE, true), abs(Abs::ABS_X, 700), abs(Abs::ABS_Y, 800)], None);
-        let out = p.process_frame(&[key(KeyCode::BTN_LEFT, true), rel(Rel::REL_WHEEL, -1)], None);
-        assert_eq!(has(&out.pen, EventType::KEY, KeyCode::BTN_LEFT.0), Some(1));
-        assert_eq!(has(&out.pen, EventType::RELATIVE, Rel::REL_WHEEL.0), Some(-1));
+        let out = p.process_frame(&[key(KeyCode::BTN_TOOL_MOUSE, true), abs(Abs::ABS_X, 700), abs(Abs::ABS_Y, 800)], None);
+        assert!(out.pen.is_empty());
+        assert_eq!(out.mouse, vec![vec![abs(Abs::ABS_X, 700), abs(Abs::ABS_Y, 800)]]);
+        let out = p.process_frame(&[key(KeyCode::BTN_RIGHT, true), rel(Rel::REL_WHEEL, -1)], None);
+        assert!(out.pen.is_empty());
+        assert_eq!(out.mouse, vec![vec![key(KeyCode::BTN_RIGHT, true), rel(Rel::REL_WHEEL, -1), rel(Rel::REL_WHEEL_HI_RES, -120)]]);
+        for button in PUCK_BUTTONS {
+            assert_eq!(mouse_keys(&p.process_frame(&[key(button, true)], None)), vec![(button.0, 1)]);
+        }
         let out = p.process_frame(&[key(KeyCode::BTN_TOOL_MOUSE, false), abs(Abs::ABS_X, 0), abs(Abs::ABS_Y, 0)], None);
-        assert_eq!(has(&out.pen, EventType::KEY, KeyCode::BTN_TOOL_MOUSE.0), Some(0));
-        assert_eq!(has(&out.pen, EventType::ABSOLUTE, Abs::ABS_X.0), None);
+        assert!(out.pen.is_empty() && out.mouse.is_empty());
         assert_eq!((p.x, p.y), (700, 800));
+        // The pen afterwards goes back to the virtual pen.
+        let out = p.process_frame(&[key(KeyCode::BTN_TOOL_PEN, true), abs(Abs::ABS_X, 10), abs(Abs::ABS_Y, 20)], None);
+        assert_eq!(has(&out.pen, EventType::KEY, KeyCode::BTN_TOOL_PEN.0), Some(1));
     }
 
     #[test]
