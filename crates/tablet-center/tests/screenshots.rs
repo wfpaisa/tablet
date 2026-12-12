@@ -205,6 +205,10 @@ fn devices_screenshots() {
         ("classic-dark-devices-expresskeys-ptk640", 0x00b9, 1, None),
         ("classic-dark-devices-overview-cth490", 0x033c, 6, None),
         ("classic-dark-devices-expresskeys-cth490", 0x033c, 1, None),
+        ("classic-dark-devices-pen-cth490", 0x033c, 0, None),
+        ("classic-dark-devices-mapping-cth490", 0x033c, 2, None),
+        ("classic-dark-devices-overview-cth690", 0x033e, 6, None),
+        ("classic-dark-devices-expresskeys-cth690", 0x033e, 1, None),
         (
             "classic-dark-devices-touchring-pth451-menu",
             0x0314,

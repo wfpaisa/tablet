@@ -325,6 +325,11 @@ pub mod pen_layout {
     pub const ONE_PEN_BOUNDS: [f32; 4] = [49. / 524., 43. / 6396., 426. / 524., 6310. / 6396.];
     pub const PRO_PEN_SPOTS: [(f32, f32); 3] = [(0.47, 0.594), (0.47, 0.655), (0.50, 0.852)];
     pub const ONE_PEN_SPOTS: [(f32, f32); 3] = [(0.50, 0.69), (0.50, 0.735), (0.50, 0.991)];
+    /// Intuos 2015 pen (LP-190) on its 524×6396 canvas.
+    pub const INTUOS_2015_PEN_BOUNDS: [f32; 4] =
+        [7. / 524., 817. / 6396., 510. / 524., 5571. / 6396.];
+    pub const INTUOS_2015_PEN_SPOTS: [(f32, f32); 3] =
+        [(0.459, 0.682), (0.459, 0.754), (0.503, 0.99)];
     pub const GRIP_PEN_BUTTON_X_RATIO: f32 = 57.5 / 131.0;
     pub const GRIP_PEN_UPPER_Y_RATIO: f32 = 1024.0 / 1599.0;
     pub const GRIP_PEN_LOWER_Y_RATIO: f32 = 1173.0 / 1599.0;
@@ -1008,6 +1013,25 @@ pub mod device_art {
 
     pub const INTUOS_KEY_X: [f32; 4] = [0.189, 0.395, 0.602, 0.808];
     pub const INTUOS_KEY_Y: f32 = 0.15;
+    /// Intuos 2015 (CTL/CTH-490, 690): a pill of two keys in each top
+    /// corner, ordered A-D as libwacom: outer left, inner left, outer
+    /// right, inner right.
+    pub const INTUOS_2015_S_RATIO: f32 = 1282. / 1453.;
+    pub const INTUOS_2015_M_RATIO: f32 = 1169. / 1376.;
+    pub const INTUOS_2015_S_KEYS: [(f32, f32); 4] = [
+        (0.069, 0.160),
+        (0.124, 0.226),
+        (0.929, 0.160),
+        (0.875, 0.226),
+    ];
+    pub const INTUOS_2015_M_KEYS: [(f32, f32); 4] = [
+        (0.051, 0.127),
+        (0.091, 0.181),
+        (0.952, 0.127),
+        (0.908, 0.181),
+    ];
+    pub const INTUOS_2015_S_ACTIVE: [f32; 4] = [0.135, 0.380, 0.730, 0.519];
+    pub const INTUOS_2015_M_ACTIVE: [f32; 4] = [0.105, 0.321, 0.790, 0.583];
     /// Intuos Pro 2013 ExpressKeys panels (S: 6 keys, M/L: 8), keys centred.
     pub const PRO_2013_KEY_X: f32 = 0.5;
     pub const PRO_2013_S_KEY_Y: [f32; 6] = [0.096, 0.183, 0.267, 0.731, 0.815, 0.9];

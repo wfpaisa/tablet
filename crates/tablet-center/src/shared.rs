@@ -103,7 +103,17 @@ pub fn device_art(product: u16) -> DeviceArt {
     }
     match family(product) {
         Some(IntuosSWireless) => art!("intuos-s-wl-wacom", t::INTUOS_S_WL_RATIO, "intuos-pen"),
-        Some(IntuosM | Intuos2015M) => art!("intuos-m-wacom", t::INTUOS_M_RATIO, "intuos-pen"),
+        Some(IntuosM) => art!("intuos-m-wacom", t::INTUOS_M_RATIO, "intuos-pen"),
+        Some(Intuos2015S) => art!(
+            "intuos-2015-s-wacom",
+            t::INTUOS_2015_S_RATIO,
+            "intuos-2015-pen-wacom"
+        ),
+        Some(Intuos2015M) => art!(
+            "intuos-2015-m-wacom",
+            t::INTUOS_2015_M_RATIO,
+            "intuos-2015-pen-wacom"
+        ),
         Some(IntuosMWireless) => art!("intuos-m-wl-wacom", t::INTUOS_M_WL_RATIO, "intuos-pen"),
         Some(OneByWacomS | OneByWacomM) => art!("wacom-one-wacom", t::ONE_RATIO, "intuos-pen"),
         Some(OneS | OneM) => art!("wacom-one-wacom", t::ONE_RATIO, "wacom-one-pen-wacom"),
@@ -121,7 +131,7 @@ pub fn device_art(product: u16) -> DeviceArt {
             t::PRO_2013_TABLET_RATIO,
             "grip-pen-wacom"
         ),
-        Some(IntuosS | Intuos2015S) | None => art!("intuos-s", t::INTUOS_S_RATIO, "intuos-pen"),
+        Some(IntuosS) | None => art!("intuos-s", t::INTUOS_S_RATIO, "intuos-pen"),
     }
 }
 /// Callers add their site to keep texture sizes independent.
@@ -135,6 +145,7 @@ pub fn pen_glow(ui: &Ui, product: u16, area: Rect) {
     let bounds = match device_art(product).pen.0 {
         "pro-pen-2-wacom" => Some(p::PRO_PEN_BOUNDS),
         "wacom-one-pen-wacom" => Some(p::ONE_PEN_BOUNDS),
+        "intuos-2015-pen-wacom" => Some(p::INTUOS_2015_PEN_BOUNDS),
         _ => None,
     };
     let area = bounds.map_or(area, |[x, y, width, height]| {
@@ -159,6 +170,8 @@ pub fn pen_spots(product: u16) -> [(f32, f32); 3] {
         p::PRO_PEN_SPOTS
     } else if device_art(product).pen.0 == "wacom-one-pen-wacom" {
         p::ONE_PEN_SPOTS
+    } else if device_art(product).pen.0 == "intuos-2015-pen-wacom" {
+        p::INTUOS_2015_PEN_SPOTS
     } else {
         [
             (p::BUTTON_X_RATIO, p::UPPER_Y_RATIO),
@@ -179,23 +192,21 @@ pub fn art_ratio(product: u16) -> Option<f32> {
         ProS => Some(t::PRO_S_KEYS_RATIO),
         ProM => Some(t::PRO_M_KEYS_RATIO),
         ProL => Some(t::PRO_L_KEYS_RATIO),
-        IntuosM | IntuosSWireless | IntuosMWireless | Intuos2015M => {
+        IntuosM | IntuosSWireless | IntuosMWireless | Intuos2015S | Intuos2015M => {
             Some(device_art(product).ratio)
         }
-        IntuosS | Intuos2015S | OneByWacomS | OneByWacomM | OneS | OneM | One12 | One13Touch => {
-            None
-        }
+        IntuosS | OneByWacomS | OneByWacomM | OneS | OneM | One12 | One13Touch => None,
     }
 }
 pub fn key_spot(product: u16, index: usize, _count: usize) -> (f32, f32) {
     use crate::theme::settings_layout as d;
     let column = |x: f32, ys: &[f32]| (x, ys[index.min(ys.len() - 1)]);
     match family(product) {
-        Some(IntuosM | Intuos2015M) => (t::INTUOS_M_KEY_X[index.min(3)], t::INTUOS_M_KEY_Y),
+        Some(IntuosM) => (t::INTUOS_M_KEY_X[index.min(3)], t::INTUOS_M_KEY_Y),
+        Some(Intuos2015S) => t::INTUOS_2015_S_KEYS[index.min(3)],
+        Some(Intuos2015M) => t::INTUOS_2015_M_KEYS[index.min(3)],
         Some(IntuosMWireless) => (t::INTUOS_M_WL_KEY_X[index.min(3)], t::INTUOS_M_WL_KEY_Y),
-        Some(IntuosS | IntuosSWireless | Intuos2015S) => {
-            (t::INTUOS_KEY_X[index.min(3)], t::INTUOS_KEY_Y)
-        }
+        Some(IntuosS | IntuosSWireless) => (t::INTUOS_KEY_X[index.min(3)], t::INTUOS_KEY_Y),
         Some(Pro2013S) => column(t::PRO_2013_KEY_X, &t::PRO_2013_S_KEY_Y),
         Some(Pro2013M | Pro2013L) => column(t::PRO_2013_KEY_X, &t::PRO_2013_ML_KEY_Y),
         Some(ProS) => column(t::PRO_S_KEY_X, &t::PRO_S_KEY_Y),
@@ -209,14 +220,16 @@ pub fn key_spot(product: u16, index: usize, _count: usize) -> (f32, f32) {
 /// Active surface inside the trimmed whole-tablet image.
 pub fn active_surface(product: u16) -> [f32; 4] {
     match family(product) {
-        Some(IntuosM | IntuosMWireless | Intuos2015M) => t::INTUOS_M_ACTIVE,
+        Some(IntuosM | IntuosMWireless) => t::INTUOS_M_ACTIVE,
+        Some(Intuos2015S) => t::INTUOS_2015_S_ACTIVE,
+        Some(Intuos2015M) => t::INTUOS_2015_M_ACTIVE,
         Some(OneByWacomS | OneByWacomM | OneS | OneM) => t::ONE_ACTIVE,
         Some(One12) => t::ONE_12_ACTIVE,
         Some(One13Touch) => t::ONE_13_ACTIVE,
         Some(ProS) => t::PRO_S_ACTIVE,
         Some(ProM) => t::PRO_M_ACTIVE,
         Some(ProL) => t::PRO_L_ACTIVE,
-        Some(IntuosS | IntuosSWireless | Intuos2015S | Pro2013S | Pro2013M | Pro2013L) | None => {
+        Some(IntuosS | IntuosSWireless | Pro2013S | Pro2013M | Pro2013L) | None => {
             use crate::theme::devices_layout as d;
             [
                 d::TABLET_ACTIVE_X,
@@ -273,7 +286,7 @@ pub fn tablet_art(ui: &Ui, product: u16, name: &str, area: Rect) {
     if intuos_art(product) {
         let art = device_art(product);
         crate::assets::glow(ui, area);
-        let cache = if matches!(family, Some(IntuosS | Intuos2015S)) {
+        let cache = if family == Some(IntuosS) {
             name.to_owned()
         } else {
             format!("{name}-{}", art.name)

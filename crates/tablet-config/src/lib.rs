@@ -605,13 +605,13 @@ impl Family {
     /// Intuos Pro 2017 (PTH-460/660/860).
     pub fn pro(self) -> bool { matches!(self, Family::ProS | Family::ProM | Family::ProL) }
     /// Intuos CTL-4100 / CTL-6100, wired or wireless, and the 2015 Intuos
-    /// (CTL/CTH-490 and 690), which reuse their artwork.
+    /// (CTL/CTH-490 and 690): whole-tablet artwork on the ExpressKeys page.
     pub fn intuos(self) -> bool {
         use Family::*;
         matches!(self, IntuosS | IntuosSWireless | IntuosM | IntuosMWireless | Intuos2015S | Intuos2015M)
     }
     /// Intuos 2015 (Art/Photo/Comic/Draw, CTL/CTH-490 and 690): the kernel's
-    /// INTUOSHT2 pad reports BTN_LEFT, BTN_FORWARD, BTN_BACK, BTN_RIGHT.
+    /// INTUOSHT2 pad reports BTN_LEFT, BTN_RIGHT, BTN_FORWARD, BTN_BACK.
     pub fn bamboo_pad(self) -> bool { matches!(self, Family::Intuos2015S | Family::Intuos2015M) }
 }
 

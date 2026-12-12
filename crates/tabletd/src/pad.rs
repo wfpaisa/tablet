@@ -295,9 +295,9 @@ pub fn renumber(frame: &mut Vec<InputEvent>, first: u16) {
     }
 }
 
-/// Intuos 2015 pad codes, ExpressKey 1 to 4 from left to right (libwacom
-/// buttons A-D; the kernel's `wacom_bpt3_button_msg` for INTUOSHT2).
-const BAMBOO_KEYS: [KeyCode; 4] = [KeyCode::BTN_LEFT, KeyCode::BTN_FORWARD, KeyCode::BTN_BACK, KeyCode::BTN_RIGHT];
+/// Intuos 2015 pad codes of ExpressKey 1 to 4, libwacom buttons A-D:
+/// outer and inner key of the top-left pill, then of the top-right one.
+const BAMBOO_KEYS: [KeyCode; 4] = [KeyCode::BTN_LEFT, KeyCode::BTN_RIGHT, KeyCode::BTN_FORWARD, KeyCode::BTN_BACK];
 
 /// Turns Intuos 2015 pad codes into BTN_0..BTN_3 and drops anything else.
 pub fn renumber_bamboo(frame: &mut Vec<InputEvent>) {
@@ -345,10 +345,10 @@ mod tests {
             abs(Abs::ABS_X, 0),
         ];
         renumber_bamboo(&mut frame);
-        assert_eq!(frame, vec![key(KeyCode::BTN_3, true), key(KeyCode::BTN_0, false), abs(Abs::ABS_X, 0)]);
+        assert_eq!(frame, vec![key(KeyCode::BTN_1, true), key(KeyCode::BTN_0, false), abs(Abs::ABS_X, 0)]);
         let mut frame = vec![key(KeyCode::BTN_FORWARD, true), key(KeyCode::BTN_BACK, true)];
         renumber_bamboo(&mut frame);
-        assert_eq!(frame, vec![key(KeyCode::BTN_1, true), key(KeyCode::BTN_2, true)]);
+        assert_eq!(frame, vec![key(KeyCode::BTN_2, true), key(KeyCode::BTN_3, true)]);
     }
 
     #[test]
