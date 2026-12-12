@@ -295,6 +295,23 @@ pub fn renumber(frame: &mut Vec<InputEvent>, first: u16) {
     }
 }
 
+/// Intuos 2015 pad codes, ExpressKey 1 to 4 from left to right (libwacom
+/// buttons A-D; the kernel's `wacom_bpt3_button_msg` for INTUOSHT2).
+const BAMBOO_KEYS: [KeyCode; 4] = [KeyCode::BTN_LEFT, KeyCode::BTN_FORWARD, KeyCode::BTN_BACK, KeyCode::BTN_RIGHT];
+
+/// Turns Intuos 2015 pad codes into BTN_0..BTN_3 and drops anything else.
+pub fn renumber_bamboo(frame: &mut Vec<InputEvent>) {
+    frame.retain_mut(|e| {
+        if e.event_type() != EventType::KEY {
+            return true;
+        }
+        let Some(n) = BAMBOO_KEYS.iter().position(|k| k.0 == e.code()) else { return false };
+        // n < 4, so the cast cannot truncate.
+        *e = InputEvent::new(EventType::KEY.0, KeyCode::BTN_0.0 + n as u16, e.value());
+        true
+    });
+}
+
 fn key(code: KeyCode, down: bool) -> InputEvent {
     InputEvent::new(EventType::KEY.0, code.0, i32::from(down))
 }
@@ -317,6 +334,21 @@ mod tests {
 
     fn undo() -> KeyAction {
         KeyAction::Keystroke { keys: vec!["KEY_LEFTCTRL".into(), "KEY_Z".into()], label: "Ctrl+Z".into() }
+    }
+
+    #[test]
+    fn bamboo_pad_codes_become_express_keys() {
+        let mut frame = vec![
+            key(KeyCode::BTN_RIGHT, true),
+            key(KeyCode::BTN_LEFT, false),
+            key(KeyCode::BTN_STYLUS, true),
+            abs(Abs::ABS_X, 0),
+        ];
+        renumber_bamboo(&mut frame);
+        assert_eq!(frame, vec![key(KeyCode::BTN_3, true), key(KeyCode::BTN_0, false), abs(Abs::ABS_X, 0)]);
+        let mut frame = vec![key(KeyCode::BTN_FORWARD, true), key(KeyCode::BTN_BACK, true)];
+        renumber_bamboo(&mut frame);
+        assert_eq!(frame, vec![key(KeyCode::BTN_1, true), key(KeyCode::BTN_2, true)]);
     }
 
     #[test]

@@ -21,12 +21,20 @@ pub fn find_pen() -> Option<Device> {
 }
 
 /// The ExpressKeys interface of a Wacom tablet: has BTN_0 but no pen tool.
+/// The Intuos 2015 pad (CTL/CTH-490, 690) has mouse button codes instead,
+/// plus the BTN_STYLUS the kernel adds to every pad for udev.
 pub fn find_pad() -> Option<(PathBuf, Device)> {
     evdev::enumerate().find(|(_, dev)| {
+        let product = dev.input_id().product();
         tablet_config::wacom_vendor(dev.input_id().vendor())
             && !dev.name().unwrap_or_default().ends_with(VIRTUAL_SUFFIX)
+            && !dev.supported_absolute_axes().is_some_and(|a| a.contains(AbsoluteAxisCode::ABS_MT_POSITION_X))
             && dev.supported_keys().is_some_and(|k| {
-                k.contains(KeyCode::BTN_0) && !k.contains(KeyCode::BTN_TOOL_PEN)
+                let pad = k.contains(KeyCode::BTN_0)
+                    || (tablet_config::bamboo_pad(product)
+                        && k.contains(KeyCode::BTN_FORWARD)
+                        && k.contains(KeyCode::BTN_STYLUS));
+                pad && !k.contains(KeyCode::BTN_TOOL_PEN)
             })
     })
 }

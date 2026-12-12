@@ -581,6 +581,7 @@ pub enum Family {
     OneByWacomS, OneByWacomM,
     OneS, OneM, One12, One13Touch,
     ProS, ProM, ProL, Pro2013S, Pro2013M, Pro2013L,
+    Intuos2015S, Intuos2015M,
 }
 
 impl Family {
@@ -590,7 +591,7 @@ impl Family {
             OneByWacomS | OneByWacomM | OneS | OneM | One12 | One13Touch => 0,
             ProS | Pro2013S => 6,
             ProM | ProL | Pro2013M | Pro2013L => 8,
-            IntuosS | IntuosSWireless | IntuosM | IntuosMWireless => 4,
+            IntuosS | IntuosSWireless | IntuosM | IntuosMWireless | Intuos2015S | Intuos2015M => 4,
         }
     }
     pub fn wireless(self) -> bool {
@@ -603,10 +604,15 @@ impl Family {
     pub fn pro_2013(self) -> bool { matches!(self, Family::Pro2013S | Family::Pro2013M | Family::Pro2013L) }
     /// Intuos Pro 2017 (PTH-460/660/860).
     pub fn pro(self) -> bool { matches!(self, Family::ProS | Family::ProM | Family::ProL) }
-    /// Intuos CTL-4100 / CTL-6100, wired or wireless.
+    /// Intuos CTL-4100 / CTL-6100, wired or wireless, and the 2015 Intuos
+    /// (CTL/CTH-490 and 690), which reuse their artwork.
     pub fn intuos(self) -> bool {
-        matches!(self, Family::IntuosS | Family::IntuosSWireless | Family::IntuosM | Family::IntuosMWireless)
+        use Family::*;
+        matches!(self, IntuosS | IntuosSWireless | IntuosM | IntuosMWireless | Intuos2015S | Intuos2015M)
     }
+    /// Intuos 2015 (Art/Photo/Comic/Draw, CTL/CTH-490 and 690): the kernel's
+    /// INTUOSHT2 pad reports BTN_LEFT, BTN_FORWARD, BTN_BACK, BTN_RIGHT.
+    pub fn bamboo_pad(self) -> bool { matches!(self, Family::Intuos2015S | Family::Intuos2015M) }
 }
 
 /// One supported tablet: every USB/Bluetooth id it may report.
@@ -647,6 +653,11 @@ pub const MODELS: &[Model] = &[
     Model { ids: &[0x00bc, 0x00bd], name: "Intuos4 WL", number: "PTK-540WL", family: Family::Pro2013M },
     Model { ids: &[0x00ba], name: "Intuos4 L", number: "PTK-840", family: Family::Pro2013L },
     Model { ids: &[0x00bb], name: "Intuos4 XL", number: "PTK-1240", family: Family::Pro2013L },
+    // Intuos 2015: Draw is pen only (CTL), Art/Photo/Comic add touch (CTH).
+    Model { ids: &[0x033b], name: "Intuos S", number: "CTL-490", family: Family::Intuos2015S },
+    Model { ids: &[0x033c], name: "Intuos S", number: "CTH-490", family: Family::Intuos2015S },
+    Model { ids: &[0x033d], name: "Intuos M", number: "CTL-690", family: Family::Intuos2015M },
+    Model { ids: &[0x033e], name: "Intuos M", number: "CTH-690", family: Family::Intuos2015M },
 ];
 
 pub fn model(product: u16) -> Option<&'static Model> {
@@ -676,6 +687,11 @@ pub fn has_touch_ring(product: u16) -> bool {
 /// Pad button code offset of ExpressKey 1, counted from BTN_0.
 pub fn first_express_key(product: u16) -> u16 {
     u16::from(intuos_pro_2013(product))
+}
+
+/// Pads whose ExpressKeys are mouse button codes instead of BTN_0..
+pub fn bamboo_pad(product: u16) -> bool {
+    family(product).is_some_and(Family::bamboo_pad)
 }
 
 /// Wacom One 12 / 13 touch: the pen draws on the tablet's own screen.
@@ -1011,6 +1027,18 @@ mod tests {
             assert!(has_touch_ring(product));
             assert_eq!(first_express_key(product), 1);
         }
+    }
+
+    #[test]
+    fn intuos_2015_models_use_the_bamboo_pad() {
+        for (product, number) in [(0x033b, "CTL-490"), (0x033c, "CTH-490"), (0x033d, "CTL-690"), (0x033e, "CTH-690")] {
+            assert_eq!(model(product).map(|m| m.number), Some(number));
+            assert_eq!(express_key_count(product), 4);
+            assert!(bamboo_pad(product));
+            assert!(!has_touch_ring(product));
+            assert_eq!(first_express_key(product), 0);
+        }
+        assert!(!bamboo_pad(0x0374));
     }
 
     #[test]

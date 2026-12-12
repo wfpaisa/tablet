@@ -1115,6 +1115,7 @@ fn run_pad(mut pad: evdev::Device, path: &std::path::Path, shared: &Shared) -> i
     }
     eprintln!("tabletd: using {}", pad.name().unwrap_or("tablet pad"));
     let first = tablet_config::first_express_key(pad.input_id().product());
+    let bamboo = tablet_config::bamboo_pad(pad.input_id().product());
     let mut generation = shared.generation.load(Ordering::Acquire);
     let config = effective_config(shared);
     let mut ring_actions = config.touch_ring;
@@ -1150,7 +1151,7 @@ fn run_pad(mut pad: evdev::Device, path: &std::path::Path, shared: &Shared) -> i
                 emit_pad(shared, &pad::ring_output(action, steps))?;
             }
             let pos = *shared.pen_pos.lock().unwrap();
-            pad::renumber(&mut frame, first);
+            if bamboo { pad::renumber_bamboo(&mut frame) } else { pad::renumber(&mut frame, first) }
             remember_keys(shared, &frame);
             let out = processor.process_frame(&frame, pos);
             frame.clear();

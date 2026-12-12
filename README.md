@@ -134,6 +134,8 @@ Intuos4 tablets have the same touch ring and ExpressKeys layout, so they
 share the Intuos Pro 2013 artwork and Grip Pen. The Intuos4 / Intuos Pro
 2013 mouse (puck) and its wheel work as a regular tablet mouse; its buttons
 are not configurable yet.
+The 2015 Intuos (Draw, Art, Photo and Comic) uses the Intuos S and M
+artwork; on the CTH models the finger touch can be turned off.
 
 | Model | Product IDs |
 |---|---|
@@ -160,6 +162,10 @@ are not configurable yet.
 | Intuos4 WL PTK-540WL | `00bc`, `00bd` |
 | Intuos4 L PTK-840 | `00ba` |
 | Intuos4 XL PTK-1240 | `00bb` |
+| Intuos S CTL-490 (2015) | `033b` |
+| Intuos S CTH-490 (2015) | `033c` |
+| Intuos M CTL-690 (2015) | `033d` |
+| Intuos M CTH-690 (2015) | `033e` |
 
 Review screenshots at 1100×720 and 1100×1600 against `docs/reference/`.
 Check text, layout, colors and icons visually as well as the reported image
