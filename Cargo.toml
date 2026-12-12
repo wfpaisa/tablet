@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/tablet-config", "crates/tabletd", "crates/tablet-center"]
 
 [workspace.package]
-version = "1.6.5"
+version = "1.6.6"
 edition = "2021"
 license = "GPL-3.0-or-later"
 
