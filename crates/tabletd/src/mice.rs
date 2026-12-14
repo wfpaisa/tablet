@@ -4,21 +4,20 @@
 use evdev::{Device, EventType, KeyCode, RelativeAxisCode};
 use std::{
     collections::HashSet,
-    ffi::OsString,
     path::PathBuf,
     sync::Arc,
     thread,
     time::{Duration, Instant},
 };
 
-use crate::devices::{input_nodes, VIRTUAL_SUFFIX};
+use crate::devices::{input_nodes, Nodes, VIRTUAL_SUFFIX};
 
 /// Calls `on_move` from a background thread whenever a mouse or touchpad
 /// moves the pointer. Picks up devices plugged in later.
 pub fn watch(on_move: impl Fn() + Send + Sync + 'static) {
     let on_move = Arc::new(on_move);
     let mut watched: HashSet<PathBuf> = HashSet::new();
-    let mut nodes: Vec<OsString> = Vec::new();
+    let mut nodes = Nodes::new();
     loop {
         let now = input_nodes();
         if now != nodes {

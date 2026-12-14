@@ -108,7 +108,9 @@ impl Outputs {
         let _ = self.pointer.emit(&buttons.map(up));
         let _ = self.relative.emit(&[up(KeyCode::BTN_LEFT), up(KeyCode::BTN_RIGHT), up(KeyCode::BTN_MIDDLE)]);
         thread::sleep(Duration::from_millis(300));
+        let start = Instant::now();
         drop(self);
+        eprintln!("tabletd: removed the virtual pen devices in {} ms", start.elapsed().as_millis());
         thread::sleep(Duration::from_millis(300));
     }
 }
@@ -177,7 +179,8 @@ fn main() {
     let mut waiting_logged = false;
     let mut last_error = String::new();
     loop {
-        match devices::find_pen() {
+        let nodes = devices::input_nodes();
+        let wait = match devices::find_pen() {
             Some(pen) => {
                 waiting_logged = false;
                 if let Err(e) = run(pen, &shared) {
@@ -194,14 +197,17 @@ fn main() {
                     last_error.clear();
                 }
                 *shared.device.lock().unwrap() = None;
+                RETRY
             }
-            None if !waiting_logged => {
-                eprintln!("tabletd: waiting for a Wacom pen…");
-                waiting_logged = true;
+            None => {
+                if !waiting_logged {
+                    eprintln!("tabletd: waiting for a Wacom pen…");
+                    waiting_logged = true;
+                }
+                RESCAN
             }
-            None => {}
-        }
-        wait_for_hotplug();
+        };
+        wait_for_hotplug(&nodes, wait);
     }
 }
 
@@ -242,17 +248,38 @@ fn wait_pen_away() {
     }
 }
 
-/// Returns when /dev/input changes or after a second. Taking the tablet
-/// quickly after it is plugged in keeps the window in which gnome-shell
-/// drives it on its own short.
-fn wait_for_hotplug() {
-    let before = devices::input_nodes();
-    for _ in 0..10 {
+/// After a device fails or goes away, look again this soon.
+const RETRY: Duration = Duration::from_secs(1);
+/// With nothing found, look again only on hotplug or this rarely.
+const RESCAN: Duration = Duration::from_secs(30);
+
+/// Returns when /dev/input differs from `before` (taken before the last
+/// search, so a change during it is not missed) or after `timeout`. Taking
+/// the tablet quickly after it is plugged in keeps the window in which
+/// gnome-shell drives it on its own short.
+fn wait_for_hotplug(before: &devices::Nodes, timeout: Duration) {
+    let deadline = Instant::now() + timeout;
+    while Instant::now() < deadline {
         thread::sleep(Duration::from_millis(100));
-        if devices::input_nodes() != before {
+        if devices::input_nodes() != *before {
             return;
         }
     }
+}
+
+/// Kernel calls that wait for an RCU grace period (grabbing or closing an
+/// evdev node, destroying a uinput device) normally take milliseconds.
+/// Slower ones are logged so a stalled desktop can be traced to them.
+const SLOW: Duration = Duration::from_millis(200);
+
+fn timed<T>(what: &str, f: impl FnOnce() -> T) -> T {
+    let start = Instant::now();
+    let result = f();
+    let took = start.elapsed();
+    if took >= SLOW {
+        eprintln!("tabletd: {what} took {} ms", took.as_millis());
+    }
+    result
 }
 
 /// How long GNOME Shell must have been running before we take the pen.
@@ -315,14 +342,16 @@ fn run(mut pen: evdev::Device, shared: &Shared) -> io::Result<()> {
     take_over(&mut pen)?;
     {
         let mut keyboard = shared.keyboard.lock().unwrap();
-        if keyboard.is_none() { *keyboard = Some(devices::virtual_keyboard()?); }
+        if keyboard.is_none() { *keyboard = Some(timed("creating the virtual keyboard", devices::virtual_keyboard)?); }
     }
+    let start = Instant::now();
     *shared.outputs.lock().unwrap() =
         Some(Outputs {
             pen: devices::virtual_pen(&pen)?,
             pointer: devices::virtual_pointer(&pen)?,
             relative: devices::virtual_relative_mouse()?,
         });
+    eprintln!("tabletd: created the virtual pen devices in {} ms", start.elapsed().as_millis());
     let result = pump(&mut pen, &info, geometry, tablet, shared);
     precision_feedback(shared, false);
     // Release pen shortcuts as well as Zoom if the input device disappeared.
@@ -348,12 +377,12 @@ fn take_over(pen: &mut evdev::Device) -> io::Result<()> {
                 pen.fetch_events()?.for_each(drop);
             }
         }
-        pen.grab()?;
+        timed("grabbing the pen", || pen.grab())?;
         if !devices::in_proximity(pen)? {
             return Ok(());
         }
         // It came back between the check and the grab.
-        pen.ungrab()?;
+        timed("releasing the pen", || pen.ungrab())?;
     }
 }
 
@@ -1024,6 +1053,8 @@ fn remember_position(shared: &Shared, events: &[InputEvent]) {
 fn pad_loop(shared: &Shared) {
     let mut last_error = String::new();
     loop {
+        let nodes = devices::input_nodes();
+        let mut wait = RESCAN;
         if let Some((path, pad)) = devices::find_pad() {
             match run_pad(pad, &path, shared) {
                 Err(e) if e.to_string() != last_error => {
@@ -1032,14 +1063,19 @@ fn pad_loop(shared: &Shared) {
                 }
                 _ => {}
             }
+            wait = RETRY;
         }
-        wait_for_hotplug();
+        wait_for_hotplug(&nodes, wait);
     }
 }
 
 fn touch_loop(shared: &Shared) {
     let mut last_error = String::new();
     loop {
+        // Most tablets have no touch interface; this then sleeps until the
+        // next hotplug instead of searching every second.
+        let nodes = devices::input_nodes();
+        let mut wait = RESCAN;
         if let Some(touch) = devices::find_touch() {
             match run_touch(touch, shared) {
                 Err(e) if e.to_string() != last_error => {
@@ -1049,8 +1085,9 @@ fn touch_loop(shared: &Shared) {
                 _ => {}
             }
             shared.touch.store(false, Ordering::Release);
+            wait = RETRY;
         }
-        wait_for_hotplug();
+        wait_for_hotplug(&nodes, wait);
     }
 }
 
@@ -1070,7 +1107,11 @@ fn run_touch(mut touch: evdev::Device, shared: &Shared) -> io::Result<()> {
             generation = Some(current);
             let enabled = shared.config.read().unwrap().touch.enabled;
             if enabled == grabbed {
-                if enabled { touch.ungrab()? } else { touch.grab()? }
+                if enabled {
+                    timed("releasing touch", || touch.ungrab())?
+                } else {
+                    timed("grabbing touch", || touch.grab())?
+                }
                 grabbed = !enabled;
             }
             if direct { map_touchscreen(&touch, shared); }
@@ -1108,10 +1149,10 @@ fn ring_led(path: &std::path::Path, mode: usize, warned: &mut bool) {
 }
 
 fn run_pad(mut pad: evdev::Device, path: &std::path::Path, shared: &Shared) -> io::Result<()> {
-    pad.grab()?;
+    timed("grabbing the pad", || pad.grab())?;
     {
         let mut keyboard = shared.keyboard.lock().unwrap();
-        if keyboard.is_none() { *keyboard = Some(devices::virtual_keyboard()?); }
+        if keyboard.is_none() { *keyboard = Some(timed("creating the virtual keyboard", devices::virtual_keyboard)?); }
     }
     eprintln!("tabletd: using {}", pad.name().unwrap_or("tablet pad"));
     let first = tablet_config::first_express_key(pad.input_id().product());

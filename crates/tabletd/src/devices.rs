@@ -4,7 +4,12 @@ use evdev::{
     uinput::VirtualDevice, AbsoluteAxisCode, AttributeSet, BusType, Device, InputId, KeyCode,
     RelativeAxisCode, UinputAbsSetup,
 };
-use std::{io, path::PathBuf};
+use std::{
+    ffi::OsString,
+    fs, io,
+    os::unix::fs::MetadataExt,
+    path::{Path, PathBuf},
+};
 
 use crate::{mapping::Tablet, pen::Geometry};
 
@@ -13,7 +18,7 @@ pub const VIRTUAL_SUFFIX: &str = "(tabletd)";
 
 /// First Wacom pen interface (has BTN_TOOL_PEN) that is not one of ours.
 pub fn find_pen() -> Option<Device> {
-    evdev::enumerate().map(|(_, dev)| dev).find(|dev| {
+    wacom_devices().map(|(_, dev)| dev).find(|dev| {
         tablet_config::wacom_vendor(dev.input_id().vendor())
             && !dev.name().unwrap_or_default().ends_with(VIRTUAL_SUFFIX)
             && dev.supported_keys().is_some_and(|k| k.contains(KeyCode::BTN_TOOL_PEN))
@@ -24,7 +29,7 @@ pub fn find_pen() -> Option<Device> {
 /// The Intuos 2015 pad (CTL/CTH-490, 690) has mouse button codes instead,
 /// plus the BTN_STYLUS the kernel adds to every pad for udev.
 pub fn find_pad() -> Option<(PathBuf, Device)> {
-    evdev::enumerate().find(|(_, dev)| {
+    wacom_devices().find(|(_, dev)| {
         let product = dev.input_id().product();
         tablet_config::wacom_vendor(dev.input_id().vendor())
             && !dev.name().unwrap_or_default().ends_with(VIRTUAL_SUFFIX)
@@ -42,7 +47,7 @@ pub fn find_pad() -> Option<(PathBuf, Device)> {
 /// The finger interface of a Wacom touch display or touch tablet:
 /// multitouch axes and no pen tool.
 pub fn find_touch() -> Option<Device> {
-    evdev::enumerate().map(|(_, dev)| dev).find(|dev| {
+    wacom_devices().map(|(_, dev)| dev).find(|dev| {
         tablet_config::wacom_vendor(dev.input_id().vendor())
             && !dev.name().unwrap_or_default().ends_with(VIRTUAL_SUFFIX)
             && dev.supported_absolute_axes().is_some_and(|a| a.contains(AbsoluteAxisCode::ABS_MT_POSITION_X))
@@ -163,13 +168,50 @@ pub fn in_proximity(pen: &Device) -> io::Result<bool> {
     Ok(keys.contains(KeyCode::BTN_TOOL_PEN) || keys.contains(KeyCode::BTN_TOOL_RUBBER))
 }
 
-/// Names under /dev/input; a change means something was plugged or removed.
-pub fn input_nodes() -> Vec<std::ffi::OsString> {
-    let mut names: Vec<_> = std::fs::read_dir("/dev/input")
-        .map(|dir| dir.filter_map(|e| e.ok().map(|e| e.file_name())).collect())
+/// Snapshot of /dev/input: each node's name and inode change time.
+pub type Nodes = Vec<(OsString, i64, i64)>;
+
+/// What is under /dev/input. A change means something was plugged, removed,
+/// or given its permissions by udev (which bumps the ctime). Only reads the
+/// directory and stats the nodes; nothing is opened.
+pub fn input_nodes() -> Nodes {
+    let mut nodes: Nodes = fs::read_dir("/dev/input")
+        .map(|dir| {
+            dir.filter_map(|e| e.ok())
+                .map(|e| {
+                    let ctime = e.metadata().map(|m| (m.ctime(), m.ctime_nsec())).unwrap_or_default();
+                    (e.file_name(), ctime.0, ctime.1)
+                })
+                .collect()
+        })
         .unwrap_or_default();
-    names.sort();
-    names
+    nodes.sort();
+    nodes
+}
+
+/// Opens the Wacom event nodes, lazily and in node order. The vendor comes
+/// from sysfs, so other devices are never opened: every close of an evdev
+/// node waits for an RCU grace period in the kernel, and sweeping all of
+/// them over and over stalls the input stack when grace periods run long.
+fn wacom_devices() -> impl Iterator<Item = (PathBuf, Device)> {
+    let mut nodes: Vec<(u32, PathBuf)> = fs::read_dir("/dev/input")
+        .into_iter()
+        .flatten()
+        .filter_map(|e| e.ok())
+        .filter_map(|e| {
+            let name = e.file_name();
+            let number = name.to_str()?.strip_prefix("event")?.parse().ok()?;
+            sysfs_vendor(&name).is_some_and(tablet_config::wacom_vendor).then(|| (number, e.path()))
+        })
+        .collect();
+    nodes.sort();
+    nodes.into_iter().filter_map(|(_, path)| Device::open(&path).ok().map(|dev| (path, dev)))
+}
+
+/// USB/Bluetooth vendor id of event node `name`, read from sysfs.
+fn sysfs_vendor(name: &std::ffi::OsStr) -> Option<u16> {
+    let path = Path::new("/sys/class/input").join(name).join("device/id/vendor");
+    u16::from_str_radix(fs::read_to_string(path).ok()?.trim(), 16).ok()
 }
 
 /// Axis ranges and physical size of the active area.
@@ -291,5 +333,17 @@ mod tests {
         assert_eq!(firmware(&input).as_deref(), Some("0102"));
         assert!(battery(Some(&input), 0x0374).is_none(), "wired devices never inherit another tablet's battery");
         fs::remove_dir_all(root).unwrap();
+    }
+
+    /// Needs a Wacom tablet plugged in; run with `--ignored`.
+    #[test]
+    #[ignore]
+    fn discovery_opens_only_wacom_nodes() {
+        let opened: Vec<_> = wacom_devices().collect();
+        assert!(!opened.is_empty());
+        assert!(opened.iter().all(|(_, dev)| tablet_config::wacom_vendor(dev.input_id().vendor())));
+        assert!(find_pen().is_some() && find_pad().is_some());
+        let before = input_nodes();
+        assert_eq!(input_nodes(), before, "an idle /dev/input reads the same twice");
     }
 }
