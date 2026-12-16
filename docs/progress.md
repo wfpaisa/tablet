@@ -672,3 +672,14 @@ Pendiente: después de instalar hay que reiniciar la app a mano.
   intencionales se ven al dibujar y durante la transición.
 - Pendiente validar en una sesión GNOME real con la extensión y el daemon
   actualizados y probar la respuesta con una tableta física.
+
+## Pan/Scroll — Rendimiento del daemon
+
+- La entrada del lápiz y un socket local de aviso de ExpressKeys despiertan al
+  procesador. Se mantienen los ticks de joystick y pulsación larga. Los lotes
+  de rueda reutilizan memoria y se envían sin separar eventos si no hay mezcla.
+- Nueva tarea just bench-pan. En una ejecución sintética con 100 000 muestras,
+  la espera en reposo pasó de 248 a 20 vencimientos en dos segundos (3,08 a
+  0,28 ms de CPU del hilo). La mediana pasó de 197 a 219 ns y el p95 de 449 a
+  339 ns. Se conservaron 200 paquetes/s a 200 Hz simulados. Son mediciones
+  del bucle aislado, pendientes de contrastar con hardware. Sin cambios visuales.

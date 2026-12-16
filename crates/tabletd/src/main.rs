@@ -14,7 +14,7 @@ use signal_hook::{consts::{SIGHUP, SIGINT, SIGTERM}, iterator::Signals};
 use std::{
     fs,
     io::{self, BufRead, BufReader, Write},
-    os::unix::net::{UnixListener, UnixStream},
+    os::unix::net::{UnixDatagram, UnixListener, UnixStream},
     path::PathBuf,
     process::{Child, ChildStdin, Command, Stdio},
     sync::{
@@ -29,6 +29,7 @@ use tablet_config::{Config, DeviceInfo, Display, Gesture, KeyAction, PenMode, Pe
 
 #[derive(Default)]
 struct Shared {
+    wake: Option<(UnixDatagram, UnixDatagram)>,
     config: RwLock<Config>,
     mode_writer: Option<std::sync::mpsc::Sender<(Option<String>, PenMode)>>,
     focused_app: Mutex<Option<String>>,
@@ -88,6 +89,22 @@ struct Shared {
     mode_host: Mutex<Option<(Child, ChildStdin)>>,
 }
 
+fn wake_pair() -> io::Result<(UnixDatagram, UnixDatagram)> {
+    let pair = UnixDatagram::pair()?;
+    pair.0.set_nonblocking(true)?;
+    pair.1.set_nonblocking(true)?;
+    Ok(pair)
+}
+
+impl Shared {
+    fn wake_pen(&self) {
+        if let Some((tx, _)) = &self.wake {
+            // A full socket already has a wakeup pending.
+            let _ = tx.send(&[1]);
+        }
+    }
+}
+
 struct Outputs {
     pen: VirtualDevice,
     pointer: VirtualDevice,
@@ -138,6 +155,7 @@ fn main() {
     });
     let shared = Arc::new(Shared {
         mode_writer: Some(mode_writer),
+        wake: Some(wake_pair().expect("pen wake socket")),
         config: RwLock::new(tablet_config::load()),
         double_click_ms: AtomicU64::new(devices::double_click_time().as_millis() as u64),
         ..Default::default()
@@ -159,6 +177,7 @@ fn main() {
         if *current != id {
             *current = id;
             focus.generation.fetch_add(1, Ordering::AcqRel);
+            focus.wake_pen();
         }
     });
     let ipc = Arc::clone(&shared);
@@ -445,6 +464,7 @@ fn pump(
     let mut last_tick = Instant::now();
     let mut nudge = 1;
     let mut ring = false;
+    let mut last_gesture = None;
     let mut mode_toggles = shared.mode_toggles.load(Ordering::Acquire);
     let mut mouse_toggles = shared.mouse_toggles.load(Ordering::Acquire);
     loop {
@@ -472,23 +492,24 @@ fn pump(
         }
         // Joystick gestures keep emitting while the pen rests, so wake up
         // regularly while one is active.
-        let ticking = effects_changed || mode_changed || mouse_changed || processor.wants_ticks() || pad_gesture().is_some() || effects != 0;
+        let gesture = pad_gesture();
+        let changed = effects_changed || mode_changed || mouse_changed || gesture != last_gesture;
+        last_gesture = gesture;
+        let ticking = processor.wants_ticks();
         let hide_in = shared.pointer_used.lock().unwrap().map(|t| POINTER_HIDE_DELAY.saturating_sub(t.elapsed()));
         let timeout = match (ticking.then_some(TICK), hide_in) {
             (Some(a), Some(b)) => Some(a.min(b)),
             (a, b) => a.or(b),
         };
-        // Pen events wake the loop at once; the cap only bounds how late it
-        // sees changes from other threads (pad, mode toggles, config), which
-        // can wait while the pen is away.
-        let cap = if processor.state().in_proximity || ticking { TICK } else { IDLE_TICK };
-        let readable = wait_readable(pen, Some(timeout.unwrap_or(cap).min(cap)))?;
+        let cap = wait_cap(ticking);
+        let delay = if changed { Duration::ZERO } else { timeout.unwrap_or(cap).min(cap) };
+        let readable = poll_input(pen.as_raw_fd(), shared.wake.as_ref().map(|pair| &pair.1), delay)?;
         if hide_in.is_some() {
             // Mouse mode has no tablet cursor to give way to.
             let pen_cursor = !processor.mouse_mode() && !shared.mouse_owns_cursor.load(Ordering::Acquire);
             hide_pointer(shared, processor.state().in_proximity && pen_cursor, &mut nudge)?;
         }
-        if effects_changed || mode_changed || mouse_changed || (ticking && last_tick.elapsed() >= TICK) {
+        if changed || (ticking && last_tick.elapsed() >= TICK) {
             let dt = last_tick.elapsed().as_secs_f64().min(0.1);
             let mut out = processor.process_frame(&[], pad_gesture());
             let tick = processor.tick(dt, pad_gesture());
@@ -502,7 +523,8 @@ fn pump(
             let hovering = state.in_proximity && !processor.mouse_mode();
             pen_gives_way(shared, &mut out, hovering, state.tip_down && !state.panning);
             emit_pen(shared, &out)?;
-            *shared.pen.lock().unwrap() = processor.state();
+            processor.recycle(&mut out);
+            *shared.pen.lock().unwrap() = state;
             last_tick = Instant::now();
         } else if !ticking {
             last_tick = Instant::now();
@@ -549,15 +571,19 @@ fn pump(
             if !emit_pen(shared, &out)? {
                 return Ok(()); // shutting down
             }
-            *shared.pen.lock().unwrap() = processor.state();
+            processor.recycle(&mut out);
+            *shared.pen.lock().unwrap() = state;
         }
     }
 }
 
-/// How often joystick gestures emit while active.
+fn wait_cap(ticking: bool) -> Duration {
+    if ticking { TICK } else { IDLE_TICK }
+}
+
 const TICK: Duration = Duration::from_millis(8);
 
-/// Longest wait with the pen out of proximity and nothing pending.
+/// Safety timeout for device changes without a signal.
 const IDLE_TICK: Duration = Duration::from_millis(100);
 
 /// Mutter hides the mouse pointer on tablet events, but only once 300 ms
@@ -570,6 +596,9 @@ const POINTER_HIDE_DELAY: Duration = Duration::from_millis(350);
 /// mouse has been idle for [`POINTER_HIDE_DELAY`], so mutter hides the
 /// mouse pointer and only the pen's cursor stays on screen.
 fn hide_pointer(shared: &Shared, in_proximity: bool, nudge: &mut i32) -> io::Result<()> {
+    if !shared.pointer_used.lock().unwrap().is_some_and(|t| t.elapsed() >= POINTER_HIDE_DELAY) {
+        return Ok(());
+    }
     // Near an edge the pointer keeps the cursor until the pen moves well
     // away; otherwise any tremor after a rest hands it back and forth.
     let near_edge = shared.following.load(Ordering::Acquire) && pen_at_screen_edge(shared, EDGE_RELEASE_MARGIN);
@@ -625,16 +654,43 @@ fn hide_pointer(shared: &Shared, in_proximity: bool, nudge: &mut i32) -> io::Res
 
 /// Waits until the pen has events (true) or `timeout` passes (false).
 fn wait_readable(pen: &evdev::Device, timeout: Option<Duration>) -> io::Result<bool> {
-    let mut fd = libc::pollfd { fd: pen.as_raw_fd(), events: libc::POLLIN, revents: 0 };
-    let ms = timeout.map_or(-1, |t| t.as_millis() as i32);
+    poll_input(pen.as_raw_fd(), None, timeout.unwrap_or(IDLE_TICK))
+}
+
+fn poll_input(input: i32, wake: Option<&UnixDatagram>, timeout: Duration) -> io::Result<bool> {
+    let fd = |fd| libc::pollfd { fd, events: libc::POLLIN, revents: 0 };
+    let mut fds = [fd(input), fd(wake.map_or(-1, AsRawFd::as_raw_fd))];
+    let ms = timeout.as_micros().div_ceil(1000).min(i32::MAX as u128) as i32;
     loop {
-        // SAFETY: one valid pollfd for the duration of the call.
-        match unsafe { libc::poll(&mut fd, 1, ms) } {
+        // SAFETY: both poll descriptors are initialized for this call.
+        match unsafe { libc::poll(fds.as_mut_ptr(), 2, ms) } {
             -1 if io::Error::last_os_error().kind() == io::ErrorKind::Interrupted => continue,
             -1 => return Err(io::Error::last_os_error()),
-            n => return Ok(n > 0),
+            _ => {
+                if fds[1].revents != 0 {
+                    if let Some(rx) = wake {
+                        while rx.recv(&mut [0]).is_ok() {}
+                    }
+                    // Re-read the pad before consuming any simultaneous pen input.
+                    return Ok(false);
+                }
+                return Ok(fds[0].revents != 0);
+            }
         }
     }
+}
+
+/// Route pointer buttons and wheel separately from relative motion.
+fn route_mouse(batch: &[InputEvent], mut emit: impl FnMut(bool, &[InputEvent]) -> io::Result<()>) -> io::Result<()> {
+    let motion = |e: &InputEvent| e.event_type() == EventType::RELATIVE
+        && matches!(evdev::RelativeAxisCode(e.code()), evdev::RelativeAxisCode::REL_X | evdev::RelativeAxisCode::REL_Y);
+    if batch.is_empty() { return Ok(()); }
+    if !batch.iter().any(motion) { return emit(false, batch); }
+    if batch.iter().all(motion) { return emit(true, batch); }
+    let (moves, rest): (Vec<_>, Vec<_>) = batch.iter().copied().partition(motion);
+    emit(true, &moves)?;
+    emit(false, &rest)?;
+    Ok(())
 }
 
 /// Sends a pen [`pen::Output`]; false once shutdown took the devices.
@@ -661,18 +717,17 @@ fn emit_pen(shared: &Shared, out: &pen::Output) -> io::Result<bool> {
     // to the pointer, so a press sent with motion and its release sent
     // without reach the same device (otherwise the button stays down).
     for batch in &out.mouse {
-        let (motion, rest): (Vec<InputEvent>, Vec<InputEvent>) = batch.iter().partition(|e| {
-            e.event_type() == EventType::RELATIVE
-                && (e.code() == evdev::RelativeAxisCode::REL_X.0 || e.code() == evdev::RelativeAxisCode::REL_Y.0)
-        });
-        if !motion.is_empty() { outputs.relative.emit(&motion)?; }
-        if !rest.is_empty() { outputs.pointer.emit(&rest)?; }
+        route_mouse(batch, |relative, events| {
+            if relative { outputs.relative.emit(events) } else { outputs.pointer.emit(events) }
+        })?;
     }
     if !out.mouse.is_empty() {
         *shared.pointer_used.lock().unwrap() = Some(Instant::now());
     }
-    if let Some(keyboard) = shared.keyboard.lock().unwrap().as_mut() {
-        for batch in &out.keyboard_after { keyboard.emit(batch)?; }
+    if !out.keyboard_after.is_empty() {
+        if let Some(keyboard) = shared.keyboard.lock().unwrap().as_mut() {
+            for batch in &out.keyboard_after { keyboard.emit(batch)?; }
+        }
     }
     Ok(true)
 }
@@ -931,7 +986,6 @@ fn mouse_moved(shared: &Shared) {
 /// pen back. Meanwhile the tip clicks through the pointer, so picking from a
 /// context menu shows one cursor too.
 fn pen_gives_way(shared: &Shared, out: &mut pen::Output, hovering: bool, touching: bool) {
-    let at_edge = hovering && !touching && moves(&out.pen) && pen_at_screen_edge(shared, EDGE_MARGIN);
     let following = shared.following.load(Ordering::Acquire);
     let pad_clicked = shared.pad_clicked.swap(false, Ordering::AcqRel);
     if !hovering || shared.mouse_owns_cursor.load(Ordering::Acquire) {
@@ -944,6 +998,7 @@ fn pen_gives_way(shared: &Shared, out: &mut pen::Output, hovering: bool, touchin
     }
     let key = |code: KeyCode, v| InputEvent::new(EventType::KEY.0, code.0, v);
     if !following {
+        let at_edge = hovering && !touching && moves(&out.pen) && pen_at_screen_edge(shared, EDGE_MARGIN);
         if touching || (out.mouse.is_empty() && !pad_clicked && !at_edge) {
             return;
         }
@@ -1230,6 +1285,7 @@ fn run_pad(mut pad: evdev::Device, path: &std::path::Path, shared: &Shared) -> i
             shared.pad_gesture.store(processor.gesture().map_or(0, Gesture::id), Ordering::Release);
             shared.pad_effects.store(processor.effects(), Ordering::Release);
             emit_pad(shared, &out)?;
+            shared.wake_pen();
             if out.toggle_display {
                 toggle_display(shared);
             }
@@ -1242,6 +1298,7 @@ fn run_pad(mut pad: evdev::Device, path: &std::path::Path, shared: &Shared) -> i
     shared.pad_effects.store(0, Ordering::Release);
     shared.pad_keys.lock().unwrap().clear();
     let _ = emit_pad(shared, &processor.release_all());
+    shared.wake_pen();
     result
 }
 
@@ -1284,8 +1341,10 @@ fn emit_pad(shared: &Shared, out: &pad::PadOutput) -> io::Result<()> {
             }
         }
     }
-    if let Some(keyboard) = shared.keyboard.lock().unwrap().as_mut() {
-        for batch in &out.keyboard_after { keyboard.emit(batch)?; }
+    if !out.keyboard_after.is_empty() {
+        if let Some(keyboard) = shared.keyboard.lock().unwrap().as_mut() {
+            for batch in &out.keyboard_after { keyboard.emit(batch)?; }
+        }
     }
     Ok(())
 }
@@ -1407,6 +1466,19 @@ fn client(stream: UnixStream, shared: &Shared) -> io::Result<()> {
 #[cfg(test)]
 mod mode_tests {
     use super::*;
+
+    #[test]
+    fn wake_drains_signals_and_routes_mixed_batches() {
+        let (tx, rx) = wake_pair().unwrap();
+        tx.send(&[1]).unwrap();
+        assert!(!poll_input(-1, Some(&rx), Duration::ZERO).unwrap());
+        assert_eq!(rx.recv(&mut [0]).unwrap_err().kind(), io::ErrorKind::WouldBlock);
+        let rel = InputEvent::new(EventType::RELATIVE.0, evdev::RelativeAxisCode::REL_X.0, 5);
+        let key = InputEvent::new(EventType::KEY.0, KeyCode::BTN_LEFT.0, 1);
+        let mut sent = Vec::new();
+        route_mouse(&[key, rel], |motion, events| { sent.push((motion, events.to_vec())); Ok(()) }).unwrap();
+        assert_eq!(sent, vec![(true, vec![rel]), (false, vec![key])]);
+    }
 
     #[test]
     fn shortcut_updates_profile_and_queues_both_directions() {

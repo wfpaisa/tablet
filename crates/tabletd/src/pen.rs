@@ -98,6 +98,8 @@ pub struct PenProcessor {
     ctrl_down: bool,
     /// Where the cursor was frozen when the pan started.
     pan_anchor: (i32, i32),
+    wheel_buffer: Vec<InputEvent>,
+    mouse_buffer: Vec<Vec<InputEvent>>,
     pan_last: Option<(i32, i32)>,
     /// Pan/Zoom: last hover position while zooming in the air.
     zoom_last: Option<(i32, i32)>,
@@ -194,6 +196,8 @@ impl PenProcessor {
             stick: None,
             ctrl_down: false,
             pan_anchor: (0, 0),
+            wheel_buffer: Vec::with_capacity(6),
+            mouse_buffer: Vec::new(),
             pan_last: None,
             zoom_last: None,
             wheel_rest: (0.0, 0.0),
@@ -852,11 +856,23 @@ impl PenProcessor {
         self.push_wheel(0, v, out);
     }
 
+    /// Reclaim storage only after all output devices consumed the frame.
+    pub fn recycle(&mut self, out: &mut Output) {
+        if let Some(mut batch) = out.mouse.pop() {
+            batch.clear();
+            if batch.capacity() >= self.wheel_buffer.capacity() { self.wheel_buffer = batch; }
+            out.mouse.clear();
+            self.mouse_buffer = std::mem::take(&mut out.mouse);
+        }
+    }
+
     /// Emits hi-res wheel units (plus legacy notches) at the frozen cursor.
     fn push_wheel(&mut self, h: i32, v: i32, out: &mut Output) {
         // Scroll goes to the window under the pointer device, so park it where
         // the cursor froze (repeated values are dropped by the kernel).
-        let mut frame = vec![abs(Abs::ABS_X, self.pan_anchor.0), abs(Abs::ABS_Y, self.pan_anchor.1)];
+        if h == 0 && v == 0 { return; }
+        let mut frame = std::mem::take(&mut self.wheel_buffer);
+        frame.extend([abs(Abs::ABS_X, self.pan_anchor.0), abs(Abs::ABS_Y, self.pan_anchor.1)]);
         if h != 0 {
             frame.push(rel(Rel::REL_HWHEEL_HI_RES, h));
             if let Some(n) = notches(&mut self.notch_acc.0, h) {
@@ -869,9 +885,8 @@ impl PenProcessor {
                 frame.push(rel(Rel::REL_WHEEL, n));
             }
         }
-        if frame.len() > 2 {
-            out.mouse.push(frame);
-        }
+        if out.mouse.capacity() == 0 { out.mouse = std::mem::take(&mut self.mouse_buffer); }
+        out.mouse.push(frame);
     }
 
     /// Pen travel, in counts per axis, for one unit of joystick speed.
@@ -1736,5 +1751,50 @@ mod tests {
         assert!(p.wants_ticks());
         p.tick(0.1, None);
         assert!(!p.wants_ticks());
+    }
+
+    /// Synthetic processing benchmark. No device access or uinput writes.
+    #[test]
+    #[ignore = "run with just bench-pan"]
+    fn bench_pan() {
+        use std::hint::black_box;
+        fn cpu() -> f64 {
+            let mut t = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+            // SAFETY: the result points to one initialized timespec.
+            assert_eq!(unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &mut t) }, 0);
+            t.tv_sec as f64 * 1000. + t.tv_nsec as f64 / 1e6
+        }
+        let mut p = proc();
+        p.config.pen.upper_button = ButtonAction::PanScroll;
+        touch_with_button(&mut p);
+        let mut times = Vec::new();
+        let mut packets = 0;
+        for i in 0..100_000 {
+            let sample = [abs(Abs::ABS_Y, 1000 + 10 * ((i % 200) - 100_i32).abs())];
+            let start = Instant::now();
+            let mut out = p.process_frame(black_box(&sample), None);
+            for frame in &out.mouse {
+                crate::route_mouse(frame, |relative, events| {
+                    black_box((relative, events));
+                    packets += 1;
+                    Ok(())
+                }).unwrap();
+            }
+            p.recycle(&mut out);
+            drop(out);
+            times.push(start.elapsed().as_nanos());
+        }
+        times.sort_unstable();
+        println!("100000 samples: p50={} ns p95={} ns p99={} ns; {} packets ({:.1}/s at simulated 200 Hz)",
+            times[50000], times[95000], times[99000], packets, packets as f64 / 500.);
+        let wait = crate::wait_cap(false);
+        let started = Instant::now();
+        let start_cpu = cpu();
+        let mut wakes = 0;
+        while started.elapsed() < Duration::from_secs(2) {
+            crate::poll_input(-1, None, wait).unwrap();
+            wakes += 1;
+        }
+        println!("idle pen in range: {:.2} ms thread CPU, {} timeouts in {:.2} s", cpu() - start_cpu, wakes, started.elapsed().as_secs_f64());
     }
 }

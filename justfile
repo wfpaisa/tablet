@@ -97,3 +97,7 @@ release *version:
 # Borra los artefactos de compilación.
 clean:
     cargo clean
+
+# Mide Pan/Scroll con eventos simulados, sin dispositivos ni servicio.
+bench-pan:
+    cargo test --release -p tabletd bench_pan -- --ignored --nocapture --test-threads=1
