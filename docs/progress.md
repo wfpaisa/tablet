@@ -637,3 +637,19 @@ Hecho:
 - Captura `classic-dark-settings-update.png` con la versión simulada 9.9.9.
 
 Pendiente: después de instalar hay que reiniciar la app a mano.
+
+## Fase 1 — Estabilización del clic de la punta
+
+- Nuevo control por perfil en Pen → Tip, traducido a los 14 idiomas. El valor
+  inicial es 5 px y 0 desactiva el filtro. Para dibujar se recomienda 0.
+- El daemon envía el clic de inmediato. Mantiene la posición durante pequeños
+  desplazamientos, incluso al levantar la punta. Al superar el radio permite
+  arrastrar hasta soltar. Conserva la asistencia independiente del doble clic.
+- En lápiz y ratón absoluto usa píxeles lógicos del escritorio mapeado. Sin
+  geometría de pantalla no aplica el filtro absoluto. En relativo mide el
+  movimiento acumulado antes de la aceleración adicional del escritorio.
+- Diferencia visual intencional frente a la referencia original: un cuarto
+  deslizador desplaza la tarjeta de modo y el botón de restaurar 96,5 puntos.
+  Se conserva la disposición nativa existente con los controles a la izquierda.
+- Verificado con eventos simulados, perfiles y capturas. Queda probar la
+  sensibilidad con una tableta física y el daemon actualizado.

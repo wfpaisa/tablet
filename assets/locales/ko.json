@@ -1,4 +1,6 @@
 {
+  "Click stabilization": "클릭 안정화",
+  "Ignore small movements until you drag beyond this distance. Turn off for drawing.": "이 거리 이내의 작은 움직임을 무시합니다. 그림을 그릴 때는 끄세요.",
   "Actions": "동작",
   "All displays": "모든 디스플레이",
   "App shortcuts": "앱 단축키",

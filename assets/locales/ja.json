@@ -1,4 +1,6 @@
 {
+  "Click stabilization": "クリックの安定化",
+  "Ignore small movements until you drag beyond this distance. Turn off for drawing.": "この距離までの小さな動きを無視します。描画時はオフにしてください。",
   "Actions": "アクション",
   "All displays": "すべてのディスプレイ",
   "App shortcuts": "アプリのショートカット",

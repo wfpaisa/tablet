@@ -94,6 +94,8 @@ pub struct PenSettings {
     pub tip_sensitivity: u8,
     /// Tip double-click assist radius: 0 (off), 1, 2, 3, 4 or 6 mm.
     pub double_click_mm: u8,
+    /// Tip drag threshold in pixels, 0 disables stabilization.
+    pub click_stabilization_px: u8,
     /// 1 (light: the tablet's own touch threshold, as before) ..= 7 (firm),
     /// applied before the sensitivity curve.
     pub click_threshold: u8,
@@ -144,6 +146,7 @@ impl Default for PenSettings {
             lower_button: ButtonAction::RightClick,
             tip_sensitivity: 4,
             double_click_mm: 2,
+            click_stabilization_px: 5,
             click_threshold: 1,
             hold_time: 4,
         }
@@ -1066,6 +1069,9 @@ mod tests {
         assert_eq!(config.express_keys.len(), 8);
         assert_eq!(config.express_keys[0], KeyAction::LeftClick);
         assert_eq!(config.apps[0].express_keys, vec![KeyAction::Disabled; 8]);
+        assert_eq!(config.pen.click_stabilization_px, 5);
+        config.apps[0].pen.click_stabilization_px = 0;
+        assert_eq!(config.effective(Some("krita")).pen.click_stabilization_px, 0);
         config.apps[0].pen.double_click_mm = 6;
         config.apps[0].pen.click_threshold = 7;
         assert_eq!(config.effective(Some("krita")).pen.click_pressure_percent(), 42);

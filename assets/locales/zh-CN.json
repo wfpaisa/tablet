@@ -1,4 +1,6 @@
 {
+  "Click stabilization": "点击防抖",
+  "Ignore small movements until you drag beyond this distance. Turn off for drawing.": "忽略此距离内的微小移动。绘画时请关闭。",
   "Actions": "操作",
   "All displays": "所有显示器",
   "App shortcuts": "应用快捷键",

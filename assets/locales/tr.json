@@ -1,4 +1,6 @@
 {
+  "Click stabilization": "Tıklama sabitleme",
+  "Ignore small movements until you drag beyond this distance. Turn off for drawing.": "Bu mesafeye kadar küçük hareketleri yok sayar. Çizim için kapatın.",
   "Actions": "Eylemler",
   "All displays": "Tüm ekranlar",
   "App shortcuts": "Uygulama kısayolları",

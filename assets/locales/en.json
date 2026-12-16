@@ -1,4 +1,6 @@
 {
+  "Click stabilization": "Click stabilization",
+  "Ignore small movements until you drag beyond this distance. Turn off for drawing.": "Ignore small movements until you drag beyond this distance. Turn off for drawing.",
   "Pen": "Pen",
   "Mouse": "Mouse",
   "Relative": "Relative",

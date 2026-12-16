@@ -312,7 +312,7 @@ pub mod pen_layout {
     pub const CANVAS_RESERVED_HEIGHT: f32 = 700.0;
     pub const CANVAS_MIN_HEIGHT: f32 = 88.0;
     pub const CANVAS_MAX_HEIGHT: f32 = 176.0;
-    pub const COMPACT_CONTENT_HEIGHT: f32 = 819.0;
+    pub const COMPACT_CONTENT_HEIGHT: f32 = 819.0 + SLIDER_STEP;
     pub const COLUMN_GAP: f32 = 44.0;
     pub const ART_SOURCE_HEIGHT: f32 = 1599.0;
     pub const ART_RIGHT_RATIO: f32 = 0.12;
@@ -347,12 +347,14 @@ pub mod pen_layout {
     pub const STROKE_RANGE: f32 = 26.5;
     pub const PRESSURE_SMOOTHING: f32 = 0.6;
     pub const CARD_GAP: f32 = 28.0;
-    pub const TIP_HEIGHT: f32 = 341.0;
+    const SLIDER_STEP: f32 = THIRD_SLIDER_TOP - SECOND_SLIDER_TOP;
+    pub const TIP_HEIGHT: f32 = 341.0 + SLIDER_STEP;
     pub const FIRST_SLIDER_TOP: f32 = 46.0;
     pub const SLIDER_HEIGHT: f32 = 83.0;
     pub const SECOND_SLIDER_TOP: f32 = 142.5;
     pub const THIRD_SLIDER_TOP: f32 = 239.0;
-    pub const MODE_TOP: f32 = 369.0;
+    pub const FOURTH_SLIDER_TOP: f32 = THIRD_SLIDER_TOP + SLIDER_STEP;
+    pub const MODE_TOP: f32 = 369.0 + SLIDER_STEP;
     pub const MODE_HEIGHT: f32 = 37.0;
     pub const MODE_ITEM_HEIGHT: f32 = 31.0;
     pub const HINT_LINE_HEIGHT: f32 = 18.85;

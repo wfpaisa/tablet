@@ -1,4 +1,6 @@
 {
+  "Click stabilization": "Klickstabilisierung",
+  "Ignore small movements until you drag beyond this distance. Turn off for drawing.": "Ignoriert kleine Bewegungen bis zu dieser Entfernung. Zum Zeichnen ausschalten.",
   "Actions": "Aktionen",
   "All displays": "Alle Bildschirme",
   "App shortcuts": "App-Kurzbefehle",

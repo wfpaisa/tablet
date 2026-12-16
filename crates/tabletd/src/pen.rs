@@ -57,6 +57,9 @@ enum Held {
 pub struct PenProcessor {
     double_click_time: Duration,
     first_touch: Option<(Instant, (i32, i32))>,
+    mapping: Option<crate::mapping::Mapping>,
+    click_origin: Option<(i32, i32)>,
+    relative_pending: Option<(f64, f64)>,
     assisted_touch: Option<(i32, i32)>,
     physical_tip: bool,
     tilt_x: i32,
@@ -156,6 +159,9 @@ impl PenProcessor {
         Self {
             double_click_time: Duration::from_millis(400),
             first_touch: None,
+            mapping: None,
+            click_origin: None,
+            relative_pending: None,
             assisted_touch: None,
             physical_tip: false,
             tilt_x: 0,
@@ -204,6 +210,13 @@ impl PenProcessor {
         self.double_click_time = time;
     }
 
+    pub fn set_mapping(&mut self, map: crate::mapping::Mapping) {
+        if self.mapping != Some(map) {
+            self.click_origin = None;
+            self.mapping = Some(map);
+        }
+    }
+
     fn assist_touch(&mut self, now: Instant) {
         self.assisted_touch = None;
         let mm = f64::from(self.config.pen.double_click_mm);
@@ -243,6 +256,8 @@ impl PenProcessor {
         self.first_touch = None;
         self.assisted_touch = None;
         self.hold_tip_until_lift = self.tip;
+        self.click_origin = None;
+        self.relative_pending = None;
         self.config.pen.mode = mode;
         self.relative_last = None;
         self.relative_rest = (0.0, 0.0);
@@ -282,7 +297,7 @@ impl PenProcessor {
             self.wheel_rest = (0.0, 0.0);
             self.notch_acc = (0, 0);
         }
-        if self.config.pen != config.pen { self.first_touch = None; self.assisted_touch = None; }
+        if self.config.pen != config.pen { self.click_origin = None; self.relative_pending = None; self.first_touch = None; self.assisted_touch = None; }
         self.config = config;
     }
 
@@ -426,8 +441,28 @@ impl PenProcessor {
         }
         self.release_ctrl_unless_zooming(&mut out);
         if !self.panning() && (moved || was_panning || self.assisted_touch.is_some() || out.precision == Some(false)) {
-            out.pen.push(abs(Abs::ABS_X, self.x));
-            out.pen.push(abs(Abs::ABS_Y, self.y));
+            // Keep raw samples intact and filter through the release frame.
+            let mut point = (self.x, self.y);
+            if let (Some(origin), Some(map)) = (self.click_origin, self.mapping) {
+                let radius = f64::from(self.config.pen.click_stabilization_px.min(20));
+                let scaled = |(x, y): (i32, i32)| {
+                    if let Some((ax, ay)) = self.precision_anchor {
+                        let scale = f64::from(self.config.precision.scale.max(2));
+                        (ax + (f64::from(x - ax) / scale).round() as i32,
+                         ay + (f64::from(y - ay) / scale).round() as i32)
+                    } else { (x, y) }
+                };
+                match map.distance_px(scaled(origin), scaled(point)) {
+                    Some(d) if d <= radius => point = origin,
+                    Some(_) => {
+                        self.click_origin = None;
+                        self.first_touch = None;
+                    }
+                    None => self.click_origin = None,
+                }
+            }
+            out.pen.push(abs(Abs::ABS_X, point.0));
+            out.pen.push(abs(Abs::ABS_Y, point.1));
         }
 
         // libinput decides tip contact from pressure on Wacom pens, so a
@@ -438,6 +473,18 @@ impl PenProcessor {
         if pressure != self.sent_pressure {
             out.pen.push(abs(Abs::ABS_PRESSURE, pressure));
             self.sent_pressure = pressure;
+        }
+        let radius = self.config.pen.click_stabilization_px.min(20);
+        if touch && !self.sent_touch && radius > 0 && (self.relative_mode() || self.assisted_touch.is_none()) {
+            if self.relative_mode() {
+                self.relative_pending = Some((0.0, 0.0));
+            } else if self.mapping.is_some() {
+                self.click_origin = Some((self.x, self.y));
+            }
+        }
+        if self.panning() {
+            self.click_origin = None;
+            self.relative_pending = None;
         }
         if touch != self.sent_touch {
             out.pen.push(key(KeyCode::BTN_TOUCH, touch));
@@ -473,6 +520,10 @@ impl PenProcessor {
             self.to_mouse(&mut out);
         } else {
             self.sync_proximity(&mut out);
+        }
+        if !touch {
+            self.click_origin = None;
+            self.relative_pending = None;
         }
         out
     }
@@ -522,8 +573,19 @@ impl PenProcessor {
             let acceleration = f64::from(settings.acceleration.clamp(1, 7) - 1);
             let gain = speed * (1.0 + acceleration * dx.hypot(dy) * 0.15);
             let scale = if self.precision_anchor.is_some() { f64::from(self.config.precision.scale.max(2)) } else { 1.0 };
-            self.relative_rest.0 += dx * gain / scale;
-            self.relative_rest.1 += dy * gain / scale;
+            let (mut x, mut y) = (dx * gain / scale, dy * gain / scale);
+            if let Some((px, py)) = self.relative_pending {
+                x += px;
+                y += py;
+                if x.hypot(y) <= f64::from(self.config.pen.click_stabilization_px.min(20)) {
+                    self.relative_pending = Some((x, y));
+                    return frame;
+                }
+                self.relative_pending = None;
+                self.first_touch = None;
+            }
+            self.relative_rest.0 += x;
+            self.relative_rest.1 += y;
             for (axis, value) in [(Rel::REL_X, take_whole(&mut self.relative_rest.0)), (Rel::REL_Y, take_whole(&mut self.relative_rest.1))] {
                 if value != 0 { frame.push(rel(axis, value)); }
             }
@@ -1032,6 +1094,53 @@ mod tests {
         p.assist_touch(now + Duration::from_millis(1000));
         p.assist_touch(now + Duration::from_millis(1700));
         assert!(p.assisted_touch.is_some());
+    }
+
+    #[test]
+    fn tip_stays_fixed_until_drag_and_does_not_relock() {
+        use crate::mapping::{Mapping, Tablet};
+        let tablet = Tablet { x_range: (0, 2000), y_range: (0, 2000), width_mm: 100., height_mm: 100. };
+        let display = tablet_config::Display { width: 1000., height: 1000., ..Default::default() };
+        for mode in [PenMode::Pen, PenMode::Mouse] {
+            let mut p = proc();
+            p.config.pen.mode = mode;
+            p.config.pen.double_click_mm = 0;
+            p.set_mapping(Mapping::new(&p.config.mapping, std::slice::from_ref(&display), tablet));
+            let mut send = |frame: &[InputEvent]| {
+                let out = p.process_frame(frame, None);
+                if mode == PenMode::Pen { out.pen } else { out.mouse.into_iter().flatten().collect() }
+            };
+            let down = [abs(Abs::ABS_X, 500), abs(Abs::ABS_Y, 500), abs(Abs::ABS_PRESSURE, 900), key(KeyCode::BTN_TOUCH, true)];
+            let button = if mode == PenMode::Pen { KeyCode::BTN_TOUCH } else { KeyCode::BTN_LEFT };
+            let x = |events: &[InputEvent]| has(events, EventType::ABSOLUTE, Abs::ABS_X.0);
+            assert_eq!(has(&send(&down), EventType::KEY, button.0), Some(1));
+            assert_eq!(x(&send(&pos(506, 508))), Some(500));
+            let up = send(&[abs(Abs::ABS_X, 508), abs(Abs::ABS_Y, 500), abs(Abs::ABS_PRESSURE, 0), key(KeyCode::BTN_TOUCH, false)]);
+            assert_eq!(x(&up), Some(500));
+            assert_eq!(has(&up, EventType::KEY, button.0), Some(0));
+            assert_eq!(x(&send(&pos(502, 500))), Some(502));
+            send(&down);
+            assert_eq!(x(&send(&pos(511, 500))), Some(511));
+            assert_eq!(x(&send(&pos(504, 500))), Some(504));
+            p.config.pen.click_stabilization_px = 0;
+            p.process_frame(&[abs(Abs::ABS_PRESSURE, 0)], None);
+            p.process_frame(&down, None);
+            let out = p.process_frame(&pos(502, 500), None);
+            let events = if mode == PenMode::Pen { out.pen } else { out.mouse.into_iter().flatten().collect() };
+            assert_eq!(x(&events), Some(502));
+        }
+    }
+
+    #[test]
+    fn relative_drag_accumulates_small_steps() {
+        let mut p = proc();
+        p.config.pen.mode = PenMode::Relative;
+        p.config.pen.relative.speed = 5;
+        p.config.pen.relative.acceleration = 1;
+        p.process_frame(&[key(KeyCode::BTN_TOOL_PEN, true), abs(Abs::ABS_PRESSURE, 900), key(KeyCode::BTN_TOUCH, true)], None);
+        assert!(p.process_frame(&pos(40, 0), None).mouse.is_empty());
+        let out = p.process_frame(&pos(60, 0), None);
+        assert_eq!(has(&out.mouse[0], EventType::RELATIVE, Rel::REL_X.0), Some(6));
     }
 
     #[test]

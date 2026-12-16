@@ -293,6 +293,32 @@ pub fn show(
         .position(|v| *v == pen.double_click_mm)
         .unwrap_or(2) as u8;
     if widgets::slider(ui,locale,rect(side_x+layout::CARD_INSET,tip_y+layout::THIRD_SLIDER_TOP,layout::CARD_INNER_WIDTH,layout::SLIDER_HEIGHT),"Double-click distance","How far apart two quick taps can land and still count as a double-click. A larger distance makes double-clicking easier with a shaky hand; Off turns this help off.",&mut distance,0..=5,("Off","Large")){pen.double_click_mm=distances[usize::from(distance)];changed=true;}
+    let stabilization = rect(
+        side_x + layout::CARD_INSET,
+        tip_y + layout::FOURTH_SLIDER_TOP,
+        layout::CARD_INNER_WIDTH,
+        layout::SLIDER_HEIGHT,
+    );
+    changed |= widgets::slider(
+        ui,
+        locale,
+        stabilization,
+        "Click stabilization",
+        "Ignore small movements until you drag beyond this distance. Turn off for drawing.",
+        &mut pen.click_stabilization_px,
+        0..=20,
+        ("Off", "20 px"),
+    );
+    ui.painter().text(
+        pos2(
+            stabilization.center().x,
+            stabilization.top() + t::control_layout::SCALE_TOP,
+        ),
+        Align2::CENTER_TOP,
+        format!("{} px", pen.click_stabilization_px),
+        t::font(t::control_layout::THUMB_INSET),
+        t::TEXT,
+    );
     let mode_y = tip_y + layout::MODE_TOP;
     let hint=match pen.mode {PenMode::Pen=>MODE_HINT,PenMode::Mouse=>MOUSE_MODE_HINT,PenMode::Relative=>"Moves the cursor like a mouse: lift the pen and set it down again to keep going. Handy on large screens."};
     let galley = ui.fonts_mut(|f| {

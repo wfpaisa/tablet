@@ -32,6 +32,7 @@ pub struct Mapping {
     x: Axis,
     y: Axis,
     orientation: Orientation,
+    desktop: Option<(f64, f64)>,
 }
 
 /// Physical tablet facts needed to build a mapping.
@@ -47,6 +48,7 @@ impl Mapping {
     pub fn new(settings: &MappingSettings, displays: &[Display], tablet: Tablet) -> Self {
         let mut map = Self {
             orientation: settings.orientation,
+            desktop: None,
             x: Axis::full(tablet.x_range.0, tablet.x_range.1),
             y: Axis::full(tablet.y_range.0, tablet.y_range.1),
         };
@@ -55,6 +57,7 @@ impl Mapping {
         map.x.from = (input.x, input.x + input.w);
         map.y.from = (input.y, input.y + input.h);
         let Some(desktop) = bounds(displays) else { return map };
+        map.desktop = Some((desktop.2, desktop.3));
         let target = settings
             .display
             .as_deref()
@@ -83,6 +86,15 @@ impl Mapping {
             }
         }
         map
+    }
+
+    pub fn distance_px(&self, a: (i32, i32), b: (i32, i32)) -> Option<f64> {
+        let (w, h) = self.desktop?;
+        let a = self.map(a.0, a.1);
+        let b = self.map(b.0, b.1);
+        let dx = f64::from(a.0 - b.0) * w / (self.x.max - self.x.min);
+        let dy = f64::from(a.1 - b.1) * h / (self.y.max - self.y.min);
+        Some(dx.hypot(dy))
     }
 
     pub fn map(&self, x: i32, y: i32) -> (i32, i32) {

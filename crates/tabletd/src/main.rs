@@ -415,6 +415,7 @@ fn pump(
         mapping::Mapping::new(&settings, &displays, tablet)
     };
     let mut map = new_mapping();
+    processor.set_mapping(map);
     let mut frame = Vec::new();
     let pad_gesture = || Gesture::from_id(shared.pad_gesture.load(Ordering::Acquire));
     let mut last_tick = Instant::now();
@@ -497,6 +498,7 @@ fn pump(
                 processor.set_config(effective_config(shared));
                 processor.set_double_click_time(Duration::from_millis(shared.double_click_ms.load(Ordering::Acquire)));
                 map = new_mapping();
+                processor.set_mapping(map);
             }
             let previous_mode = processor.mode();
             let mut out = processor.process_frame(&frame, pad_gesture());
