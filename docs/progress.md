@@ -722,3 +722,9 @@ Pendiente: después de instalar hay que reiniciar la app a mano.
   p95 de 303 ns con 200 paquetes/s simulados. El hilo de espera registró 0,29 ms
   de CPU en dos segundos. Estos tiempos varían entre ejecuciones y no miden
   latencia de extremo a extremo ni consumo total del servicio.
+
+## Pan/Scroll — Respuesta a velocidad media
+
+- Eliminada la franja de 30 a 60 mm/s sin aceleración. A 50 mm/s el factor
+  pasa de 1 a 1,30 con aceleración activa. Prueba de regresión con muestras
+  temporizadas. No cambia la interfaz ni se modifican los ajustes del usuario.

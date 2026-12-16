@@ -47,7 +47,8 @@ impl Motion {
 
     fn gain(speed: f64, cfg: &PanScrollSettings) -> f64 {
         if !cfg.adaptive_acceleration { return 1.; }
-        if speed < 30. { 0.6 + speed / 75. } else { 1. + ((speed - 60.) / 120.).clamp(0., 1.) }
+        // Unity at 30 mm/s, with no flat band at normal reading speeds.
+        (0.55 + speed * 0.015).min(2.)
     }
 
     pub fn drag(&mut self, at: SystemTime, delta: (f64, f64), cfg: &PanScrollSettings) -> (f64, f64) {
@@ -139,6 +140,19 @@ mod tests {
         assert_eq!(m.filter((0., 0.02), &cfg), (0., 0.04));
         let raw = PanScrollSettings { axis_lock: false, stabilization: 0, ..cfg };
         assert_eq!(m.filter((0.001, 0.01), &raw), (0.001, 0.01));
+    }
+
+    #[test]
+    fn moderate_speed_changes_with_acceleration() {
+        let mut cfg = PanScrollSettings { stabilization: 3, ..Default::default() };
+        let mut m = Motion::default();
+        let start = SystemTime::UNIX_EPOCH;
+        let end = start + Duration::from_millis(20);
+        m.start(start, &cfg);
+        let raw = m.drag(end, (0., 1.), &cfg);
+        cfg.adaptive_acceleration = true;
+        m.start(start, &cfg);
+        assert!(m.drag(end, (0., 1.), &cfg).1 > raw.1);
     }
 
     #[test]
