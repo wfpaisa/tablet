@@ -70,14 +70,30 @@ Shell extension to your home folder. The service starts with your session.
 Your password is needed to set up tablet access: a udev rule for
 `/dev/uinput` and membership in the `input` group.
 
-To check the service:
+GNOME is required because the service reads screen information from Mutter.
+Other desktops are not supported.
+
+### Temporarily stop Tablet Center for testing
+
+To stop the daemon and check that its status is `inactive (dead)`, run
 
 ```sh
+systemctl --user stop tabletd
 systemctl --user status tabletd
 ```
 
-GNOME is required because the service reads screen information from Mutter.
-Other desktops are not supported.
+The app runs separately. To close all running instances of the interface, run
+
+```sh
+pkill -x tablet-center
+```
+
+Stopping the service preserves your settings and leaves automatic startup
+enabled for your next graphical session. To start it again in this session, run
+
+```sh
+systemctl --user start tabletd
+```
 
 ### Build from source
 
