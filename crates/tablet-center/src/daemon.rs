@@ -1,4 +1,5 @@
 //! Persistent line-based daemon transport, isolated from the UI thread.
+use rustix::fs::inotify;
 use std::{
     io::{self, BufRead, BufReader, Write},
     os::unix::net::UnixStream,
@@ -70,8 +71,60 @@ pub(crate) fn merge_modes(config: &mut Config, previous: Option<&Config>, disk: 
     }
 }
 
-type Save = (Config, serde_json::Value, u64, Config);
+/// Watch the parent because writers atomically replace config.json.
+fn watch_config(path: &std::path::Path) -> Option<rustix::fd::OwnedFd> {
+    let fd = inotify::init(inotify::CreateFlags::NONBLOCK | inotify::CreateFlags::CLOEXEC).ok()?;
+    inotify::add_watch(
+        &fd,
+        path.parent()?,
+        inotify::WatchFlags::MOVED_TO
+            | inotify::WatchFlags::CLOSE_WRITE
+            | inotify::WatchFlags::MOVE_SELF,
+    )
+    .ok()?;
+    Some(fd)
+}
+
+fn config_changed(fd: &rustix::fd::OwnedFd, path: &std::path::Path) -> Option<bool> {
+    let mut buf = [std::mem::MaybeUninit::uninit(); 4096];
+    let mut reader = inotify::Reader::new(fd, &mut buf);
+    let mut changed = false;
+    loop {
+        match reader.next() {
+            Ok(event) => {
+                if event
+                    .events()
+                    .intersects(inotify::ReadFlags::IGNORED | inotify::ReadFlags::MOVE_SELF)
+                {
+                    return None;
+                }
+                changed |= event.events().contains(inotify::ReadFlags::QUEUE_OVERFLOW)
+                    || event.file_name().map(|n| n.to_bytes())
+                        == path.file_name().map(|n| n.as_encoded_bytes());
+            }
+            Err(rustix::io::Errno::WOULDBLOCK) => return Some(changed),
+            Err(_) => return None,
+        }
+    }
+}
+
+fn poll_delay(status: &Result<Response, String>) -> Duration {
+    let ms = match status {
+        Err(_) => 500,
+        Ok(s)
+            if s.pen.as_ref().is_some_and(|p| p.in_proximity || p.tip_down)
+                || s.express_keys.iter().any(|&held| held) =>
+        {
+            40
+        }
+        Ok(_) => 160,
+    };
+    Duration::from_millis(ms)
+}
+
+type Save = (Config, Option<serde_json::Value>, u64, Config);
 pub struct Worker {
+    pub baseline: Config,
     pub modes: mpsc::Receiver<Config>,
     pub visible: Arc<AtomicBool>,
     pub save: mpsc::Sender<Save>,
@@ -79,7 +132,7 @@ pub struct Worker {
     pub errors: mpsc::Receiver<String>,
 }
 impl Worker {
-    pub fn start(ctx: egui::Context, path: PathBuf) -> Self {
+    pub fn start(ctx: egui::Context, path: PathBuf, baseline: Config) -> Self {
         let (save, commands) = mpsc::channel::<Save>();
         let (mode_tx, modes) = mpsc::channel();
         let (tx, updates) = mpsc::channel();
@@ -88,13 +141,19 @@ impl Worker {
         let active = visible.clone();
         std::thread::spawn(move || {
             let mut client = Client::default();
-            let mut modified = path.metadata().and_then(|m| m.modified()).ok();
+            let mut previous = None;
+            let mut delay = Duration::ZERO;
+            let mut watch = watch_config(&path);
+            let mut modified = None;
             loop {
-                match commands.recv_timeout(Duration::from_millis(40)) {
+                match commands.recv_timeout(delay) {
                     Ok(mut command) => {
                         while let Ok(mut new) = commands.try_recv() {
                             if new.2 == command.2 {
                                 new.3 = command.3;
+                                if new.1.is_none() {
+                                    new.1 = command.1;
+                                }
                             }
                             command = new;
                         }
@@ -110,7 +169,9 @@ impl Worker {
                                 merge_modes(&mut config, Some(&previous), &disk);
                                 config
                             })?;
-                            crate::system::save_shell_menus(menus).map_err(io::Error::other)?;
+                            if let Some(menus) = menus {
+                                crate::system::save_shell_menus(menus).map_err(io::Error::other)?;
+                            }
                             client.ask(&Request::Reload).map_err(|_| {
                                 io::Error::other("Settings saved. Start tabletd to apply them.")
                             })?;
@@ -118,32 +179,46 @@ impl Worker {
                         })();
                         if let Err(e) = result {
                             let _ = error_tx.send(e.to_string());
+                            ctx.request_repaint();
                         }
                     }
                     Err(mpsc::RecvTimeoutError::Disconnected) => break,
                     Err(mpsc::RecvTimeoutError::Timeout) => {}
                 }
                 if !active.load(Ordering::Relaxed) {
+                    delay = Duration::from_millis(250);
                     continue;
                 }
-                let stamp = path.metadata().and_then(|m| m.modified()).ok();
-                if stamp != modified {
-                    if let Some(config) = std::fs::read(&path)
-                        .ok()
-                        .and_then(|data| serde_json::from_slice(&data).ok())
-                    {
-                        let _ = mode_tx.send(config);
-                        modified = stamp;
+                let changed = watch.as_ref().and_then(|fd| config_changed(fd, &path));
+                if changed.is_none() {
+                    watch = watch_config(&path);
+                }
+                if changed.unwrap_or(true) || previous.is_none() {
+                    let stamp = path.metadata().and_then(|m| m.modified()).ok();
+                    if (stamp != modified || changed == Some(true)) && stamp.is_some() {
+                        if let Some(config) = std::fs::read(&path)
+                            .ok()
+                            .and_then(|data| serde_json::from_slice(&data).ok())
+                        {
+                            let _ = mode_tx.send(config);
+                            modified = stamp;
+                            ctx.request_repaint();
+                        }
                     }
                 }
                 let result = client.ask(&Request::Status).map_err(|e| e.to_string());
-                if tx.send(result).is_err() {
-                    break;
+                delay = poll_delay(&result);
+                if previous.as_ref() != Some(&result) {
+                    previous = Some(result.clone());
+                    if tx.send(result).is_err() {
+                        break;
+                    }
+                    ctx.request_repaint();
                 }
-                ctx.request_repaint();
             }
         });
         Self {
+            baseline,
             visible,
             modes,
             save,
@@ -156,6 +231,25 @@ impl Worker {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn status_backoff_and_atomic_config_notifications() {
+        let mut status = Response::default();
+        let idle = poll_delay(&Ok(status.clone()));
+        status.pen = Some(tablet_config::PenState {
+            in_proximity: true,
+            ..Default::default()
+        });
+        assert!(poll_delay(&Ok(status)) < idle && poll_delay(&Err(String::new())) > idle);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.json");
+        let fd = watch_config(&path).unwrap();
+        std::fs::write(dir.path().join("other"), b"data").unwrap();
+        assert_eq!(config_changed(&fd, &path), Some(false));
+        tablet_config::update_at(&path, |c| c).unwrap();
+        assert_eq!(config_changed(&fd, &path), Some(true));
+        assert_eq!(config_changed(&fd, &path), Some(false));
+    }
+
     #[test]
     fn stale_window_preserves_shortcut_but_manual_mode_changes_win() {
         let previous = Config::default();

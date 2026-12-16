@@ -286,15 +286,23 @@ fn read_battery(root: &std::path::Path, tablet: Option<&std::path::Path>) -> Opt
     Some(tablet_config::Battery { percent, charging: status.trim().eq_ignore_ascii_case("charging") })
 }
 
-/// GNOME's double-click interval is read only at startup and explicit reload.
+/// Share the GNOME lookup across bursts of settings reloads.
 pub fn double_click_time() -> std::time::Duration {
+    use std::{sync::Mutex, time::{Duration, Instant}};
+    static CACHE: Mutex<Option<(Instant, Duration)>> = Mutex::new(None);
+    let mut cache = CACHE.lock().ok();
+    if let Some((at, interval)) = cache.as_deref().copied().flatten() {
+        if at.elapsed() < Duration::from_secs(3) { return interval; }
+    }
     let ms = std::process::Command::new("gsettings")
         .args(["get", "org.gnome.desktop.peripherals.mouse", "double-click"])
         .output().ok().filter(|o| o.status.success())
         .and_then(|o| String::from_utf8(o.stdout).ok())
         .and_then(|s| s.split_whitespace().last()?.parse::<u64>().ok())
         .filter(|&ms| ms > 0).unwrap_or(400);
-    std::time::Duration::from_millis(ms)
+    let interval = Duration::from_millis(ms);
+    if let Some(entry) = cache.as_mut() { **entry = Some((Instant::now(), interval)); }
+    interval
 }
 
 #[cfg(test)]

@@ -12,6 +12,7 @@ serde_json.workspace = true
 serde.workspace = true
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 tablet-config.workspace = true
+rustix = { version = "1", features = ["fs"] }
 raw-window-handle = "0.6"
 wayland-client = "0.31"
 # Same winit as eframe, for the Wayland toplevel the pen moves.

@@ -95,6 +95,7 @@ impl App {
         app.worker = Some(daemon::Worker::start(
             ctx.clone(),
             tablet_config::config_path(),
+            app.config.clone(),
         ));
         app
     }
@@ -255,9 +256,10 @@ impl App {
             ui.ctx().request_repaint();
             return;
         }
-        if let Some(worker) = &self.worker {
+        if let Some(worker) = &mut self.worker {
             while let Ok(disk) = worker.modes.try_recv() {
-                daemon::merge_modes(&mut self.config, None, &disk);
+                daemon::merge_modes(&mut self.config, Some(&worker.baseline), &disk);
+                daemon::merge_modes(&mut worker.baseline, None, &disk);
             }
             while let Ok(update) = worker.updates.try_recv() {
                 match update {
@@ -277,7 +279,6 @@ impl App {
             }
         }
         self.settings.initialize(ui.ctx());
-        let previous = self.config.clone();
         self.settings.poll(&mut self.config, &mut self.locale);
         self.apply_blur(ui.ctx());
         if self
@@ -340,18 +341,25 @@ impl App {
             ));
             self.pages(&mut page, old_page);
         }
-        if self.config != previous || self.shell_language != self.settings.language {
-            if let Some(worker) = &self.worker {
-                let menus = system::shell_menus(&self.config, &self.locale);
+        if let Some(worker) = &mut self.worker {
+            let language_changed = self.shell_language != self.settings.language;
+            // A continuous drag is one edit. Keep the preview live until release.
+            if !ui.input(|i| i.pointer.any_down())
+                && (self.config != worker.baseline || language_changed)
+            {
+                let menus = (language_changed
+                    || self.config.shortcuts != worker.baseline.shortcuts)
+                    .then(|| system::shell_menus(&self.config, &self.locale));
+                let previous = std::mem::replace(&mut worker.baseline, self.config.clone());
                 let _ = worker.save.send((
                     self.config.clone(),
                     menus,
                     system::config_epoch(),
                     previous,
                 ));
+                self.shell_language.clone_from(&self.settings.language);
             }
         }
-        self.shell_language = self.settings.language.clone();
         {
             let mut top = ui.new_child(egui::UiBuilder::new().layer_id(egui::LayerId::new(
                 egui::Order::Foreground,

@@ -767,7 +767,7 @@ impl Default for AppProfile {
     }
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppInfo {
     pub id: String,
@@ -919,7 +919,7 @@ pub enum Request {
     Run { action: KeyAction },
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct DeviceInfo {
     #[serde(default)]
     pub battery: Option<Battery>,
@@ -935,7 +935,7 @@ pub struct DeviceInfo {
     pub height_mm: f64,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Battery {
     pub percent: u8,
     pub charging: bool,
@@ -956,7 +956,7 @@ pub struct Display {
 }
 
 /// Live pen state, for the test area in the UI.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct PenState {
     #[serde(default)]
     pub tilt_x: i32,
@@ -981,7 +981,7 @@ pub struct PenState {
     pub mouse_held: bool,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Response {
     #[serde(default)]
     pub apps: Vec<AppInfo>,

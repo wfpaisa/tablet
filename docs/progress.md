@@ -707,3 +707,18 @@ Pendiente: después de instalar hay que reiniciar la app a mano.
 - Revisadas las capturas a 720 y 1600 puntos. Los nuevos ajustes prolongan la
   página bajo la ayuda original y se alcanzan desplazándose en la vista compacta.
   Se conserva la navegación lateral nativa. Pruebas de interacción en ambos tamaños.
+
+## Pan/Scroll — Sincronización y reposo
+
+- La app conserva la última configuración enviada, guarda al soltar los
+  deslizadores y genera los menús de GNOME solo si cambia el idioma o un menú.
+  El daemon reutiliza la consulta del intervalo de doble clic durante 3 s.
+- Consulta de estado cada 40 ms con lápiz próximo o ExpressKey pulsada, 160 ms
+  en reposo y 500 ms sin conexión. Solo se solicita repintado por cambios.
+  Se vigilan reemplazos de config.json mediante inotify, con comprobación de
+  fecha si el sistema no admite la vigilancia. Sin cambios visuales.
+- Verificación final: 142 pruebas de just check y cinco de capturas. En la última
+  ejecución de just bench-pan con los filtros predeterminados, p50 de 100 ns y
+  p95 de 303 ns con 200 paquetes/s simulados. El hilo de espera registró 0,29 ms
+  de CPU en dos segundos. Estos tiempos varían entre ejecuciones y no miden
+  latencia de extremo a extremo ni consumo total del servicio.
