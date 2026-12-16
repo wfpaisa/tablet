@@ -43,6 +43,7 @@ struct Shared {
     displays: Mutex<Vec<Display>>,
     /// [`Gesture::id`] of a held ExpressKey assigned to a pen gesture, or 0.
     pad_gesture: AtomicU8,
+    pad_presses: AtomicU64,
     pad_effects: AtomicU8,
     mode_toggles: AtomicU64,
     mouse_toggles: AtomicU64,
@@ -466,6 +467,7 @@ fn pump(
     let mut nudge = 1;
     let mut ring = false;
     let mut last_gesture = None;
+    let mut pad_presses = shared.pad_presses.load(Ordering::Acquire);
     let mut mode_toggles = shared.mode_toggles.load(Ordering::Acquire);
     let mut mouse_toggles = shared.mouse_toggles.load(Ordering::Acquire);
     loop {
@@ -510,6 +512,12 @@ fn pump(
             let pen_cursor = !processor.mouse_mode() && !shared.mouse_owns_cursor.load(Ordering::Acquire);
             hide_pointer(shared, processor.state().in_proximity && pen_cursor, &mut nudge)?;
         }
+        let presses = shared.pad_presses.load(Ordering::Acquire);
+        if pad_presses != presses {
+            processor.cancel_inertia();
+            pad_presses = presses;
+        }
+        refresh(&mut processor, &mut map);
         if changed || (ticking && last_tick.elapsed() >= TICK) {
             let dt = last_tick.elapsed().as_secs_f64().min(0.1);
             let mut out = processor.process_frame(&[], pad_gesture());
@@ -1281,6 +1289,9 @@ fn run_pad(mut pad: evdev::Device, path: &std::path::Path, shared: &Shared) -> i
             let pos = *shared.pen_pos.lock().unwrap();
             if bamboo { pad::renumber_bamboo(&mut frame) } else { pad::renumber(&mut frame, first) }
             remember_keys(shared, &frame);
+            if frame.iter().any(|ev| ev.event_type() == EventType::KEY && ev.value() == 1) {
+                shared.pad_presses.fetch_add(1, Ordering::AcqRel);
+            }
             let out = processor.process_frame(&frame, pos);
             frame.clear();
             shared.pad_gesture.store(processor.gesture().map_or(0, Gesture::id), Ordering::Release);

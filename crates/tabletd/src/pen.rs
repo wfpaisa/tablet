@@ -3,7 +3,7 @@
 //!
 //! Pan/Scroll (observed on macOS Tablet Center): while the button is held the
 //! cursor stays put; touching the tip and dragging scrolls in any direction,
-//! proportional to pen travel; letting go stops immediately (no momentum).
+//! proportional to pen travel; optional inertia ends on button release.
 //!
 //! Pan/Scroll (Legacy), Wheel and Zoom follow the macOS driver's
 //! `CPenButton*GestureFromXY` classes: a joystick whose speed grows with the
@@ -12,7 +12,7 @@
 //! Pan/Zoom pans like Pan/Scroll while the tip drags, and zooms while the pen
 //! moves up or down in the air with the button held.
 
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use evdev::{AbsoluteAxisCode as Abs, EventType, InputEvent, KeyCode, RelativeAxisCode as Rel};
 use tablet_config::{hold_middle_time, joystick_mm, v120_per_mm, ButtonAction, Config, Gesture, PenMode, PenState, Shortcut};
@@ -261,6 +261,7 @@ impl PenProcessor {
     }
 
     fn switch_mode(&mut self, mode: PenMode) {
+        self.cancel_inertia();
         self.first_touch = None;
         self.assisted_touch = None;
         self.hold_tip_until_lift = self.tip;
@@ -293,7 +294,10 @@ impl PenProcessor {
         }
     }
 
+    pub fn cancel_inertia(&mut self) { self.pan.cancel(); }
+
     pub fn set_config(&mut self, mut config: Config) {
+        self.cancel_inertia();
         let mode = config.pen.mode;
         if mode == self.configured_mode { config.pen.mode = self.config.pen.mode; }
         else { self.relative_last = None; self.relative_rest = (0.0, 0.0); }
@@ -361,6 +365,9 @@ impl PenProcessor {
     /// `pad_gesture` is the gesture of a held ExpressKey, if any.
     pub fn process_frame(&mut self, frame: &[InputEvent], pad_gesture: Option<Gesture>) -> Output {
         let mut out = Output::default();
+        if frame.iter().any(|ev| ev.event_type() == EventType::KEY && ev.value() == 1) {
+            self.cancel_inertia();
+        }
         if self.puck_frame(frame, &mut out) {
             return out;
         }
@@ -430,10 +437,18 @@ impl PenProcessor {
             self.hold_tip_until_lift = false;
         }
         self.promote_holds(&mut out);
+        let at = || frame.first().map_or_else(SystemTime::now, InputEvent::timestamp);
+        if leaving {
+            self.cancel_inertia();
+        } else if was_tip && !self.tip && self.gesture() == Some(Gesture::PanScroll) {
+            self.pan.lift(at(), &self.config.pan_scroll);
+        }
         match self.gesture() {
             Some(g @ (Gesture::PanScroll | Gesture::Scroll | Gesture::PanZoom)) if self.tip => {
                 self.zoom_last = None;
-                self.scroll(g, &mut out);
+                if !frame.is_empty() || self.pan_last.is_none() {
+                    self.scroll(g, at(), &mut out);
+                }
             }
             Some(Gesture::PanZoom) => {
                 self.pan_last = None;
@@ -816,10 +831,10 @@ impl PenProcessor {
     }
 
     /// Pan/Scroll and Scroll: the content moves with the pen.
-    fn scroll(&mut self, gesture: Gesture, out: &mut Output) {
+    fn scroll(&mut self, gesture: Gesture, at: SystemTime, out: &mut Output) {
         let Some((lx, ly)) = self.pan_last.replace((self.x, self.y)) else {
             if gesture == Gesture::PanScroll {
-                self.pan = Default::default();
+                self.pan.start(at, &self.config.pan_scroll);
                 self.wheel_rest = (0., 0.);
             }
             return;
@@ -834,13 +849,17 @@ impl PenProcessor {
         let sign = if self.config.pan_scroll.content_follows_pen { 1.0 } else { -1.0 };
         let delta = self.delta_mm(lx, ly);
         let (dx_mm, dy_mm) = if gesture == Gesture::PanScroll {
-            self.pan.filter(delta, &self.config.pan_scroll)
+            self.pan.drag(at, delta, &self.config.pan_scroll)
         } else { delta };
         let dx_mm = if vertical_only { 0.0 } else { dx_mm };
+        self.scroll_delta(dx_mm, dy_mm, gain * sign, out);
+    }
+
+    fn scroll_delta(&mut self, dx_mm: f64, dy_mm: f64, gain: f64, out: &mut Output) {
         // Wheel up (+) moves the view up, so content follows a pen moving
         // down; horizontal wheel right (+) needs the pen moving left.
-        self.wheel_rest.0 -= dx_mm * gain * sign;
-        self.wheel_rest.1 += dy_mm * gain * sign;
+        self.wheel_rest.0 -= dx_mm * gain;
+        self.wheel_rest.1 += dy_mm * gain;
 
         let h = take_whole(&mut self.wheel_rest.0);
         let v = take_whole(&mut self.wheel_rest.1);
@@ -946,10 +965,10 @@ impl PenProcessor {
         st.acc = acc;
     }
 
-    /// True while a joystick gesture needs [`Self::tick`] to keep going,
+    /// True while inertia or a joystick gesture needs [`Self::tick`] to keep going,
     /// or a held button waits to turn into a middle click.
     pub fn wants_ticks(&self) -> bool {
-        self.stick.is_some() || [self.upper, self.lower].iter().any(|h| matches!(h, Held::Pending { .. }))
+        self.pan.gliding() || self.stick.is_some() || [self.upper, self.lower].iter().any(|h| matches!(h, Held::Pending { .. }))
     }
 
     /// How long a right-or-middle button waits to become a middle click.
@@ -987,6 +1006,12 @@ impl PenProcessor {
         if pad_gesture != self.pad_gesture {
             self.set_pan(|s| s.pad_gesture = pad_gesture);
             self.release_ctrl_unless_zooming(&mut out);
+        }
+        if let Some((x, y)) = self.pan.advance(dt) {
+            let cfg = &self.config.pan_scroll;
+            let sign = if cfg.content_follows_pen { 1. } else { -1. };
+            self.scroll_delta(x, y, cfg.v120_per_mm() * sign, &mut out);
+            return out;
         }
         let (Some(gesture), Some(mut st)) = (self.gesture(), self.stick) else {
             return out;
@@ -1515,6 +1540,27 @@ mod tests {
         let out = p.process_frame(&[], None);
         assert_eq!(has(&out.pen, EventType::ABSOLUTE, Abs::ABS_X.0), Some(1000), "cursor resyncs");
         assert_eq!(has(&out.pen, EventType::KEY, KeyCode::BTN_TOUCH.0), None, "tip stays up until lifted");
+    }
+
+    #[test]
+    fn inertia_stops_on_touch_release_button_or_profile_change() {
+        for action in 0..4 {
+            let mut p = proc();
+            p.config.pen.upper_button = ButtonAction::PanScroll;
+            p.config.pan_scroll.inertia = true;
+            touch_with_button(&mut p);
+            p.process_frame(&pos(1000, 1100), None);
+            p.process_frame(&[key(KeyCode::BTN_TOUCH, false), abs(Abs::ABS_PRESSURE, 0)], None);
+            assert!(p.wants_ticks());
+            assert!(wheel_v(&p.tick(0.008, None)) > 0);
+            match action {
+                0 => { p.process_frame(&[key(KeyCode::BTN_TOUCH, true), abs(Abs::ABS_PRESSURE, 900)], None); }
+                1 => { p.process_frame(&[key(KeyCode::BTN_STYLUS2, false)], None); }
+                2 => { p.process_frame(&[key(KeyCode::BTN_STYLUS, true)], None); }
+                _ => p.set_config(p.config.clone()),
+            }
+            assert_eq!(wheel_v(&p.tick(0.008, None)), 0);
+        }
     }
 
     #[test]

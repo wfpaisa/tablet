@@ -690,3 +690,12 @@ Pendiente: después de instalar hay que reiniciar la app a mano.
   física acumulada (0 a 0,20 mm, por defecto 0,04 mm) independiente del clic.
   Las pruebas cubren giros, diagonales, vibración y movimiento lento. Los demás
   gestos conservan su respuesta. Controles pendientes del grupo de interfaz.
+
+## Pan/Scroll — Aceleración e inercia
+
+- Ambas opciones son independientes y están desactivadas de inicio. Se estima
+  la velocidad usando hasta 90 ms de muestras. La inercia continúa tras levantar
+  la punta mientras se mantiene el botón, con cinco duraciones de 160 a 700 ms.
+- Se cancela por contacto, botón del lápiz o ExpressKey, fin del gesto, salida
+  de proximidad y cambio de perfil. Pruebas de integración temporal, velocidad,
+  parada y cancelación. Falta validar la sensación en aplicaciones reales.

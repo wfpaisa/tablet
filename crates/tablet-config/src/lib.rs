@@ -164,11 +164,18 @@ pub struct PanScrollSettings {
     pub axis_lock: bool,
     /// Minimum accumulated movement, 0 (off) through 5.
     pub stabilization: u8,
+    pub adaptive_acceleration: bool,
+    pub inertia: bool,
+    /// 1 (short) through 5 (long).
+    pub inertia_duration: u8,
 }
 
 impl Default for PanScrollSettings {
     fn default() -> Self {
-        Self { speed: 3, content_follows_pen: true, axis_lock: true, stabilization: 1 }
+        Self {
+            speed: 3, content_follows_pen: true, axis_lock: true, stabilization: 1,
+            adaptive_acceleration: false, inertia: false, inertia_duration: 3,
+        }
     }
 }
 
