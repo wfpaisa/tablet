@@ -577,3 +577,33 @@ static CONFIG_EPOCH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64
 pub(crate) fn config_epoch() -> u64 {
     CONFIG_EPOCH.load(std::sync::atomic::Ordering::SeqCst)
 }
+
+/// Window geometry is local UI state and stays out of driver backups.
+fn geometry_file() -> Option<PathBuf> {
+    let root = std::env::var_os("XDG_STATE_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| std::env::var_os("HOME").map(|p| PathBuf::from(p).join(".local/state")))?;
+    Some(root.join("tablet-center/window.json"))
+}
+
+pub fn window_geometry() -> Option<[f32; 3]> {
+    let data = fs::read(geometry_file()?).ok()?;
+    let geometry: [f32; 3] = serde_json::from_slice(&data).ok()?;
+    geometry
+        .iter()
+        .all(|n| n.is_finite() && *n > 0.)
+        .then_some(geometry)
+}
+
+pub fn save_geometry(size: egui::Vec2, sidebar: f32) -> std::io::Result<()> {
+    if let Some(file) = geometry_file() {
+        if let Some(dir) = file.parent() {
+            fs::create_dir_all(dir)?;
+        }
+        let temp = file.with_extension(format!("{}.tmp", std::process::id()));
+        fs::write(&temp, serde_json::to_vec(&[size.x, size.y, sidebar])?)?;
+        fs::rename(temp, file)?;
+    }
+    Ok(())
+}

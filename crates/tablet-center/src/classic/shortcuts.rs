@@ -8,6 +8,10 @@ use crate::{
 };
 use egui::{pos2, vec2, Align2, Rect, Stroke, StrokeKind, Ui};
 use tablet_config::{Config, KeyAction, MenuItem, OnScreen, Shortcut, ShortcutSettings};
+// Share the daemon's motion filter without opening the tablet or its socket.
+#[rustfmt::skip]
+#[path = "../../../tabletd/src/pan.rs"]
+mod pan;
 pub const PAGES: [(&str, &str); 11] = [
     ("", "Start"),
     ("express-menu", "Express menu"),
@@ -27,6 +31,8 @@ pub struct State {
     pub actions: devices::State,
     pub scroll: f32,
     pub sidebar_scroll: f32,
+    preview: Preview,
+    collapsed: [bool; 3],
 }
 pub fn menu(settings: &ShortcutSettings, key: Shortcut) -> &OnScreen {
     match key {
@@ -70,13 +76,19 @@ fn icon(ui: &Ui, name: &str, r: Rect, color: egui::Color32) {
     egui::Image::new(source).tint(color).paint_at(ui, r);
 }
 /// Shortcut pages under the sidebar switch, scrolling above the footer.
-pub fn sidebar(ui: &mut Ui, l: &Locale, state: &mut State) {
+pub fn sidebar(width: f32, ui: &mut Ui, l: &Locale, state: &mut State) {
     let height = crate::widgets::view(ui).bottom() - crate::theme::sidebar_layout::FOOTER;
-    let clip = rect(d::PX_1, t::HEADER, t::SIDEBAR - d::PX_1, height - t::HEADER);
+    let clip = rect(d::PX_1, t::HEADER, width - d::PX_1, height - t::HEADER);
     if crate::widgets::contains_pointer(ui, clip) {
-        state.sidebar_scroll = (state.sidebar_scroll - crate::widgets::page_wheel(ui))
-            .clamp(0., (s::SIDEBAR_CONTENT_HEIGHT - height).max(0.));
+        state.sidebar_scroll -= crate::widgets::page_wheel(ui);
     }
+    let mut y = d::PX_126;
+    let group_gap = if height < s::COMPACT_NAV_HEIGHT {
+        d::PX_6
+    } else {
+        s::GROUP_SPACE
+    };
+    let mut collapsed = false;
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(clip));
     child.set_clip_rect(clip);
     let ui = &mut child;
@@ -87,36 +99,46 @@ pub fn sidebar(ui: &mut Ui, l: &Locale, state: &mut State) {
             5 => Some("Pen gestures"),
             _ => None,
         } {
-            let top = match i {
-                1 => d::PX_180,
-                3 => d::PX_301,
-                _ => d::PX_422,
-            } - state.sidebar_scroll;
-            ui.painter().add(egui::Shape::line(
+            let section = (i - 1) / 2;
+            y += group_gap + d::PX_12;
+            let top = y - state.sidebar_scroll;
+            let header = rect(d::PX_13, top, width - d::PX_26, d::PX_26);
+            if click(ui, header, ("category", i), &l.t(group)).clicked() {
+                state.collapsed[section] = !state.collapsed[section];
+            }
+            collapsed = state.collapsed[section];
+            y += d::PX_26;
+            let arrow = if collapsed {
+                vec![
+                    pos2(d::PX_22, top + d::PX_8),
+                    pos2(d::PX_25, top + d::PX_10),
+                    pos2(d::PX_22, top + d::PX_14),
+                ]
+            } else {
                 vec![
                     pos2(d::PX_22, top + d::PX_10),
                     pos2(d::PX_24, top + d::PX_12),
                     pos2(d::PX_26, top + d::PX_10),
-                ],
-                Stroke::new(t::BORDER, t::MUTED),
-            ));
-            text(ui, d::PX_38, top, &l.t(group), d::PX_15, t::TEXT);
+                ]
+            };
+            ui.painter()
+                .add(egui::Shape::line(arrow, Stroke::new(t::BORDER, t::MUTED)));
+            ui.painter().text(
+                pos2(d::PX_38, top + d::PX_3),
+                Align2::LEFT_TOP,
+                l.t(group),
+                t::semibold(d::PX_13),
+                t::MUTED,
+            );
         }
-        let y = [
-            d::PX_126,
-            d::PX_206,
-            d::PX_248,
-            d::PX_327,
-            d::PX_369,
-            d::PX_448,
-            d::PX_490,
-            d::PX_552,
-            d::PX_594,
-            d::PX_636,
-            d::PX_678,
-        ][i] - state.sidebar_scroll;
+        if collapsed {
+            continue;
+        }
         let height = if i == 6 { d::PX_60 } else { d::PX_40 };
-        let r = rect(d::PX_13, y, d::PX_175, height);
+        let row_top = y - state.sidebar_scroll;
+        y += height + d::PX_2;
+        let y = row_top;
+        let r = rect(d::PX_13, y, width - d::PX_26, height);
         let response = click(ui, r, ("shortcut-page", i), label);
         if i != state.page && response.hovered() {
             ui.painter()
@@ -130,20 +152,20 @@ pub fn sidebar(ui: &mut Ui, l: &Locale, state: &mut State) {
             1 | 2 => "express_menu",
             3 => "app_shortcuts",
             4 => "keypad",
+            5 => "pan_scroll",
+            7 => "pan_zoom",
+            8 => "scroll",
+            9 => "middle_click",
+            10 => "zoom",
             _ => "gesture",
         };
         icon(
             ui,
             name,
-            rect(
-                if i == 0 { d::PX_25 } else { d::PX_39 },
-                y + (height - d::PX_22) / 2.,
-                d::PX_22,
-                d::PX_22,
-            ),
+            rect(d::PX_25, y + (height - d::PX_22) / 2., d::PX_22, d::PX_22),
             t::TEXT,
         );
-        let left = if i == 0 { d::PX_59 } else { d::PX_73 };
+        let left = d::PX_59;
         let size = if i == 0 { d::PX_16 } else { d::PX_15 };
         let width = r.right() - left - t::sidebar_layout::LABEL_PAD;
         let label = l.t(label);
@@ -184,10 +206,19 @@ pub fn sidebar(ui: &mut Ui, l: &Locale, state: &mut State) {
             state.scroll = 0.;
         }
     }
-}
-fn centered(ui: &Ui, center: egui::Pos2, label: &str, size: f32, color: egui::Color32) {
-    ui.painter()
-        .text(center, Align2::CENTER_TOP, label, t::font(size), color);
+    let max_scroll = (y + d::PX_12 - height).max(0.);
+    let clamped = state.sidebar_scroll.clamp(0., max_scroll);
+    if state.sidebar_scroll != clamped {
+        state.sidebar_scroll = clamped;
+        ui.ctx().request_repaint();
+    }
+    crate::widgets::scroll_indicator(
+        ui,
+        egui::Id::new("shortcut-navigation"),
+        crate::widgets::scroll_track(clip.with_max_x(width - t::sidebar_layout::GRIP / 2.)),
+        &mut state.sidebar_scroll,
+        max_scroll,
+    );
 }
 fn paragraph(ui: &Ui, r: Rect, label: &str, size: f32, color: egui::Color32) {
     let mut job = egui::text::LayoutJob::simple(label.into(), t::font(size), color, r.width());
@@ -777,15 +808,6 @@ pub fn show(ui: &mut Ui, l: &Locale, c: &mut Config, state: &mut State) {
     let background = click(&mut content, clip, "dismiss-menu-actions", "");
     let ui_content = &mut content;
     if let Some(key) = key(state.page) {
-        let preview_width = if key == Shortcut::Keypad {
-            menu_size(menu(&c.shortcuts, key), key).x
-        } else {
-            s::PREVIEW_WIDTH
-        };
-        // Options always sit below the preview, so opening the actions panel
-        // narrows the page without moving them.
-        let block_width = preview_width.max(s::OPTIONS_WIDTH);
-        let x = left + ((width - block_width) / 2.).max(t::CONTENT_PAD);
         let m = menu(&c.shortcuts, key);
         let size = menu_size(m, key);
         let label_margin = if is_radial(key) {
@@ -794,9 +816,26 @@ pub fn show(ui: &mut Ui, l: &Locale, c: &mut Config, state: &mut State) {
             0.
         };
         let editing = state.actions.selected.is_some() && key != Shortcut::Keypad;
-        let content_height =
-            size.y + 2. * label_margin + if editing { d::PX_600 } else { d::PX_500 };
-        let max_scroll = (content_height - (bounds.bottom() - t::HEADER)).max(0.);
+        let available = (width - 2. * s::CARD_GAP).min(s::MAX_WIDTH);
+        let min_preview = s::PREVIEW_WIDTH;
+        let split = available >= min_preview + s::CARD_GAP + s::MENU_MIN;
+        let preview_width = if split {
+            min_preview.max(available / 2.)
+        } else {
+            available
+        };
+        let x = left + (width - available) / 2.;
+        let preview_height = size.y + 2. * label_margin + s::MENU_HINT + 2. * s::INSET;
+        let options_height = s::MENU_OPTIONS + if editing { s::MENU_EDITOR } else { 0. };
+        let content_height = s::TITLE_HEIGHT
+            + s::CARD_GAP
+            + if split {
+                preview_height.max(options_height + s::RESET_HEIGHT)
+            } else {
+                preview_height + s::CARD_GAP + options_height + s::RESET_HEIGHT
+            };
+        let max_scroll = (content_height - clip.height()).max(0.);
+        state.scroll = state.scroll.min(max_scroll);
         if crate::widgets::contains_pointer(ui_content, clip) {
             state.scroll =
                 (state.scroll - crate::widgets::page_wheel(ui_content)).clamp(0., max_scroll);
@@ -809,25 +848,20 @@ pub fn show(ui: &mut Ui, l: &Locale, c: &mut Config, state: &mut State) {
             max_scroll,
         );
         let dy = state.scroll;
-        centered(
-            ui_content,
-            pos2(x + preview_width / 2., d::PX_167 - dy),
-            &l.t(title(key)),
-            d::PX_22,
-            t::MUTED,
+        ui_content.painter().text(
+            pos2(x, clip.top() + s::INSET - dy),
+            Align2::LEFT_TOP,
+            l.t(title(key)),
+            t::semibold(d::PX_26),
+            t::TEXT,
         );
-        let menu_top = s::MENU_TOP - dy;
-        let radial = is_radial(key);
-        let clearance_above = menu_top + d::PX_3 - (d::PX_167 - dy + d::PX_22 + d::PX_8);
+        let top = clip.top() + s::TITLE_HEIGHT - dy;
+        card(ui_content, rect(x, top, preview_width, preview_height));
         let menu_origin = pos2(
             x + (preview_width - size.x) / 2.,
-            menu_top
-                + if radial {
-                    d::PX_3 + (label_margin - clearance_above).max(0.)
-                } else {
-                    0.
-                },
+            top + s::INSET + label_margin,
         );
+        let radial = is_radial(key);
         let response = draw_menu(
             ui_content,
             l,
@@ -851,51 +885,70 @@ pub fn show(ui: &mut Ui, l: &Locale, c: &mut Config, state: &mut State) {
         };
         paragraph(
             ui_content,
-            rect(x, hint_y, preview_width, d::PX_60),
+            rect(
+                x + s::INSET,
+                hint_y,
+                preview_width - 2. * s::INSET,
+                d::PX_90,
+            ),
             &l.t(hint),
             d::PX_15,
             t::MUTED,
         );
-        // Center the options below the preview, clear of the Default button.
-        let ox = x + (block_width - s::OPTIONS_WIDTH) / 2. * (1. - slide);
-        let oy = (menu_top + size.y + d::PX_170 + if radial { d::PX_3 } else { 0. })
-            .max(hint_y + d::PX_60);
+        let options = if split {
+            rect(
+                x + preview_width + s::CARD_GAP,
+                top,
+                available - preview_width - s::CARD_GAP,
+                options_height,
+            )
+        } else {
+            rect(
+                x,
+                top + preview_height + s::CARD_GAP,
+                available,
+                options_height,
+            )
+        };
+        card(ui_content, options);
+        let ox = options.left() + s::INSET;
+        let oy = options.top() + s::INSET;
+        let row = |delta| rect(ox, oy + delta, options.width() - 2. * s::INSET, d::PX_92);
         let m = menu_mut(&mut c.shortcuts, key);
-        crate::widgets::slider(
+        slider_row(
             ui_content,
             l,
-            rect(ox, oy, s::OPTIONS_WIDTH, d::PX_92),
+            row(0.),
             "Size",
-            "",
             &mut m.size,
-            1..=5,
             ("Small", "Large"),
+            "Adjusts the size of the panel and its buttons.",
         );
-        crate::widgets::slider(
+        slider_row(
             ui_content,
             l,
-            rect(ox, oy + s::SLIDER_STEP, s::OPTIONS_WIDTH, d::PX_92),
+            row(s::SLIDER_STEP_PAN),
             "Text size",
-            "",
             &mut m.text_size,
-            1..=5,
             ("Small", "Large"),
+            "Changes the size of the shortcut labels.",
         );
-        devices::switch(
+        toggle(
             ui_content,
-            ox,
-            oy + s::TOGGLE_TOP - s::OPTIONS_TOP,
+            l,
+            row(s::MENU_TOGGLE),
+            "Display at cursor",
             &mut m.at_cursor,
-            &l.t("Display at cursor"),
+            "Opens the panel next to the pointer.",
         );
         // The selected entry's name comes last, so nothing above it moves.
         if let Some(index) = state.actions.selected.filter(|_| editing) {
             if m.items.len() <= index {
                 m.items.resize(index + 1, Default::default());
             }
-            let ny = oy + s::NAME_TOP - s::OPTIONS_TOP;
+            let ny = oy + s::MENU_NAME;
             text(ui_content, ox, ny, &l.t("Label"), d::PX_16, t::TEXT);
-            let field = rect(ox, ny + d::PX_28, s::OPTIONS_WIDTH, d::PX_36);
+            let field = rect(ox, ny + d::PX_28, row(0.).width(), d::PX_36);
             ui_content.scope_builder(egui::UiBuilder::new().max_rect(field), |ui| {
                 let response = crate::widgets::text_field(
                     ui,
@@ -910,9 +963,9 @@ pub fn show(ui: &mut Ui, l: &Locale, c: &mut Config, state: &mut State) {
             });
         }
         let default = rect(
-            left + width - d::PX_176 + d::PX_1,
-            bounds.bottom() - d::PX_60,
-            d::PX_145,
+            options.right() - d::PX_176,
+            options.bottom() + s::CARD_GAP,
+            d::PX_176,
             d::PX_34,
         );
         if devices::button(ui_content, default, &l.t("Default")) {
@@ -932,14 +985,7 @@ pub fn show(ui: &mut Ui, l: &Locale, c: &mut Config, state: &mut State) {
             };
         }
     } else {
-        let bottom = if state.page == 5 {
-            s::PAN_BOTTOM
-        } else {
-            d::PX_738
-        };
-        let max_scroll = (bottom - bounds.bottom()).max(0.);
-        state.scroll = state.scroll.min(max_scroll);
-        gesture(ui_content, l, c, state.page, left, width, state.scroll);
+        let max_scroll = gesture(ui_content, l, c, state, clip);
         if crate::widgets::contains_pointer(ui_content, clip) {
             state.scroll =
                 (state.scroll - crate::widgets::page_wheel(ui_content)).clamp(0., max_scroll);
@@ -964,29 +1010,26 @@ fn start(ui: &mut Ui, l: &Locale, state: &mut State) {
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(clip));
     child.set_clip_rect(clip);
     let ui = &mut child;
+    let width = (clip.width() - 2. * s::CARD_GAP).min(s::MAX_WIDTH);
+    let left = clip.center().x - width / 2.;
     ui.painter().text(
-        pos2(d::PX_207, d::PX_116),
+        pos2(left, clip.top() + s::INSET),
         Align2::LEFT_TOP,
         l.t("On-screen shortcuts"),
-        t::bold(d::PX_150),
-        s::WATERMARK,
-    );
-    ui.painter().text(
-        pos2(d::PX_289, d::PX_171),
-        Align2::LEFT_TOP,
-        l.t("On-screen shortcuts"),
-        t::bold(d::PX_30),
+        t::semibold(d::PX_26),
         t::TEXT,
     );
-    text(
+    let hint = rect(left, clip.top() + d::PX_60, width, d::PX_40);
+    crate::widgets::fit_text(
         ui,
-        d::PX_289,
-        d::PX_215,
+        hint.min,
         &l.t("Assign an on-screen shortcut to a pen button or ExpressKey."),
         d::PX_15,
+        width,
+        hint,
         t::MUTED,
     );
-    let card_width = (bounds.width() - d::PX_358) / 3.;
+    let card_width = (width - 2. * s::CARD_GAP) / 3.;
     for (i, (page, name, title, description)) in [
         (
             1,
@@ -1010,8 +1053,8 @@ fn start(ui: &mut Ui, l: &Locale, state: &mut State) {
     .iter()
     .enumerate()
     {
-        let x = d::PX_289 + i as f32 * (card_width + d::PX_20);
-        let r = rect(x, d::PX_285, card_width, d::PX_170);
+        let x = left + i as f32 * (card_width + s::CARD_GAP);
+        let r = rect(x, t::HEADER + d::PX_110, card_width, d::PX_270);
         let response = click(ui, r, ("start-card", i), &l.t(title));
         ui.painter().rect(
             r,
@@ -1023,11 +1066,11 @@ fn start(ui: &mut Ui, l: &Locale, state: &mut State) {
         icon(
             ui,
             name,
-            rect(x + d::PX_23, d::PX_308, d::PX_44, d::PX_44),
+            rect(x + s::INSET, r.top() + s::INSET, d::PX_44, d::PX_44),
             t::ACCENT,
         );
         ui.painter().text(
-            pos2(x + d::PX_23, d::PX_364),
+            pos2(x + s::INSET, r.top() + d::PX_80),
             Align2::LEFT_TOP,
             l.t(title),
             t::bold(d::PX_15),
@@ -1037,80 +1080,82 @@ fn start(ui: &mut Ui, l: &Locale, state: &mut State) {
             l.t(description),
             t::font(d::PX_14),
             t::MUTED,
-            card_width - d::PX_46,
+            card_width - 2. * s::INSET,
         );
         for section in &mut job.sections {
             section.format.line_height = Some(d::PX_19_6);
         }
         let galley = ui.fonts_mut(|f| f.layout_job(job));
         ui.painter()
-            .galley(pos2(x + d::PX_23, d::PX_394), galley, t::MUTED);
+            .galley(pos2(x + s::INSET, r.top() + d::PX_110), galley, t::MUTED);
         if response.clicked() {
             state.page = *page;
+            state.scroll = 0.;
         }
     }
 }
-fn gesture(
-    ui: &mut Ui,
-    l: &Locale,
-    c: &mut Config,
-    page: usize,
-    left: f32,
-    width: f32,
-    scroll: f32,
-) {
-    let cx = left + width / 2.;
-    centered(
-        ui,
-        pos2(cx, d::PX_165 - scroll),
-        &l.t(PAGES[page].1),
-        d::PX_26,
-        t::MUTED,
+
+fn gesture(ui: &mut Ui, l: &Locale, c: &mut Config, state: &mut State, clip: Rect) -> f32 {
+    let page = state.page;
+    let width = (clip.width() - 2. * s::CARD_GAP).min(s::MAX_WIDTH);
+    let left = clip.center().x - width / 2.;
+    let split = clip.width() >= s::SPLIT_MIN;
+    let preview = if split {
+        (width * s::PREVIEW_SHARE).min(s::PREVIEW_MAX)
+    } else {
+        width
+    };
+    let top = clip.top() + s::TITLE_HEIGHT;
+    let intro = if split {
+        0.
+    } else {
+        s::COMPACT_HEIGHT + s::CARD_GAP
+    };
+    let height = if page == 5 {
+        2. * s::SPEED_HEIGHT + s::PRECISION_HEIGHT + 2. * s::CARD_GAP + s::RESET_HEIGHT
+    } else {
+        s::SIMPLE_HEIGHT
+    };
+    let max_scroll = (top + intro + height + s::CARD_GAP - clip.bottom()).max(0.);
+    state.scroll = state.scroll.min(max_scroll);
+    ui.painter().text(
+        pos2(left, clip.top() + s::INSET),
+        Align2::LEFT_TOP,
+        l.t(PAGES[page].1),
+        t::semibold(d::PX_26),
+        t::TEXT,
     );
-    let vertical = page == 8 || page == 10;
-    let source = if vertical {
+    let mut body = ui.new_child(egui::UiBuilder::new());
+    body.set_clip_rect(clip.with_min_y(top));
+    let ui = &mut body;
+    let y = top - state.scroll;
+    let art = if split { s::ART_SIZE } else { s::COMPACT_ART };
+    let panel = rect(
+        left,
+        if split { top } else { y },
+        preview,
+        if split {
+            s::INTRO_HEIGHT
+        } else {
+            s::COMPACT_HEIGHT
+        },
+    );
+    card(ui, panel);
+    let source = if page == 8 || page == 10 {
         egui::include_image!("../../../../assets/icons/gesture-illustration-vertical.svg")
     } else {
         egui::include_image!("../../../../assets/icons/gesture-illustration.svg")
     };
-    egui::Image::new(source).paint_at(
-        ui,
-        rect(
-            cx - s::GESTURE_SIZE / 2.,
-            s::GESTURE_TOP - scroll,
-            s::GESTURE_SIZE,
-            s::GESTURE_SIZE,
-        ),
-    );
-    let speed = match page {
-        5 => &mut c.pan_scroll.speed,
-        6 => &mut c.gestures.legacy_speed,
-        7 => &mut c.gestures.pan_zoom_speed,
-        8 => &mut c.gestures.scroll_speed,
-        9 => &mut c.gestures.wheel_speed,
-        _ => &mut c.gestures.zoom_speed,
-    };
-    crate::widgets::slider(
-        ui,
-        l,
-        rect(
-            cx - s::SPEED_WIDTH / 2.,
-            if page == 5 {
-                s::PAN_SPEED_TOP
-            } else {
-                s::SPEED_TOP
-            } - scroll,
-            s::SPEED_WIDTH,
-            d::PX_92,
-        ),
-        "Speed",
-        "",
-        speed,
-        1..=5,
-        ("Slow", "Fast"),
+    let picture = rect(
+        panel.center().x - art / 2.,
+        panel.top() + d::PX_12,
+        art,
+        art,
     );
     if page == 5 {
-        pan_options(ui, l, &mut c.pan_scroll, cx - s::SPEED_WIDTH / 2., scroll);
+        state.preview.show(ui, l, picture, &c.pan_scroll, source);
+    } else {
+        egui::Image::new(source).paint_at(ui, picture);
     }
     let hint=match page {
         5=>"Hold the button, touch the tablet and drag: the content moves with the pen.",
@@ -1120,135 +1165,348 @@ fn gesture(
         9=>"Works like a mouse wheel: the farther you move the pen, the faster it turns.",
         _=>"Hold the button, touch the tablet and move the pen up to zoom in or down to zoom out.",
     };
+
     paragraph(
         ui,
         rect(
-            cx - s::PREVIEW_WIDTH / 2.,
-            if page == 5 {
-                s::HINT_TOP
-            } else {
-                s::HINT_PLAIN_TOP
-            } - scroll,
-            s::PREVIEW_WIDTH,
+            panel.left() + s::INSET,
+            picture.bottom() + d::PX_8,
+            preview - 2. * s::INSET,
             d::PX_90,
         ),
         &l.t(hint),
         d::PX_15,
         t::MUTED,
     );
+    let offset = if split { preview + s::CARD_GAP } else { 0. };
+    let first = rect(
+        left + offset,
+        y + intro,
+        width - offset,
+        if page == 5 {
+            s::SPEED_HEIGHT
+        } else {
+            s::SIMPLE_HEIGHT
+        },
+    );
+    if page == 5 {
+        pan_options(ui, l, &mut c.pan_scroll, first);
+    } else {
+        card(ui, first);
+        let speed = match page {
+            6 => &mut c.gestures.legacy_speed,
+            7 => &mut c.gestures.pan_zoom_speed,
+            8 => &mut c.gestures.scroll_speed,
+            9 => &mut c.gestures.wheel_speed,
+            _ => &mut c.gestures.zoom_speed,
+        };
+
+        let row = control(first, 0.).translate(vec2(0., -d::PX_20));
+        slider_row(ui, l, row, "Speed", speed, ("Slow", "Fast"), "");
+    }
+    max_scroll
 }
 
-fn pan_options(
-    ui: &mut Ui,
-    l: &Locale,
-    pan: &mut tablet_config::PanScrollSettings,
-    x: f32,
-    scroll: f32,
-) {
-    for (top, title) in [
-        (s::MOTION_TOP, "Speed and acceleration"),
-        (s::PRECISION_TOP, "Direction and precision"),
-        (s::RELEASE_TOP, "After release"),
-    ] {
-        text(ui, x, top - scroll, &l.t(title), d::PX_18, t::ACCENT);
-    }
-    let help = |ui: &mut Ui, top: f32, height: f32, key: &str| {
-        let row = rect(x, top - scroll, s::SPEED_WIDTH, height);
-        let hovered = ui.rect_contains_pointer(row) && !ui.input(|i| i.pointer.any_down());
-        crate::widgets::help_tooltip(
-            ui,
-            l,
-            pos2(
-                row.right() - d::PX_15,
-                row.top()
-                    + if height == d::PX_30 {
-                        d::PX_15
-                    } else {
-                        d::PX_10
-                    },
-            ),
-            key,
-            key,
-            hovered,
-        );
-    };
-    help(
-        ui,
-        s::PAN_SPEED_TOP,
-        d::PX_92,
-        "How far the content moves for the same pen stroke.",
+pub(super) fn card(ui: &Ui, r: Rect) {
+    ui.painter().rect(
+        r,
+        s::CARD_RADIUS,
+        t::panel(ui.ctx()),
+        Stroke::new(t::BORDER, t::LINE),
+        StrokeKind::Inside,
     );
-    for (top, on, label, tip) in [
-        (
-            s::ACCELERATION_TOP,
-            &mut pan.adaptive_acceleration,
-            "Adaptive acceleration",
-            "Fast strokes scroll farther. Slow strokes stay precise.",
-        ),
-        (
-            s::FOLLOW_TOP,
-            &mut pan.content_follows_pen,
-            "Content follows the pen",
-            "Move content with the pen. Turn off to reverse the direction.",
-        ),
-        (
-            s::AXIS_TOP,
-            &mut pan.axis_lock,
-            "Smart axis lock",
-            "Ignore small sideways deviations during horizontal or vertical strokes.",
-        ),
-        (
-            s::INERTIA_TOP,
-            &mut pan.inertia,
-            "Inertial scrolling",
-            "After a quick stroke, scrolling slows to a stop when you release.",
-        ),
-    ] {
-        devices::switch(ui, x, top - scroll, on, &l.t(label));
-        help(ui, top, d::PX_30, tip);
-    }
-    help(
-        ui,
-        s::STABILIZATION_TOP,
+}
+
+fn control(card: Rect, offset: f32) -> Rect {
+    rect(
+        card.left() + s::INSET,
+        card.top() + s::ROW_TOP + offset,
+        card.width() - 2. * s::INSET,
         d::PX_92,
-        "Higher levels smooth out more pen jitter.",
+    )
+}
+
+fn group(ui: &mut Ui, l: &Locale, r: Rect, title: &str) -> bool {
+    card(ui, r);
+    let center = pos2(r.right() - s::INSET - d::PX_10, r.top() + d::PX_28);
+    ui.painter().text(
+        pos2(r.left() + s::INSET, center.y),
+        Align2::LEFT_CENTER,
+        l.t(title),
+        t::semibold(d::PX_17),
+        t::TEXT,
     );
-    help(
+    let description = format!("{} · {}", l.t("Default"), l.t(title));
+    let reset = click(
         ui,
-        s::DURATION_TOP,
-        d::PX_92,
-        "Controls how long scrolling continues after release. Requires inertia.",
-    );
-    let track = |top| rect(x, top - scroll, s::SPEED_WIDTH, d::PX_92);
-    crate::widgets::slider(
+        Rect::from_center_size(center, vec2(d::PX_30, d::PX_30)),
+        ("reset-group", title),
+        &description,
+    )
+    .on_hover_text(description);
+    let color = crate::widgets::hover_color(&reset, t::MUTED, t::ACCENT);
+    let points = (0..=24)
+        .map(|i| {
+            let a = std::f32::consts::TAU * i as f32 / 28. - std::f32::consts::FRAC_PI_2;
+            center + vec2(a.cos(), a.sin()) * d::PX_7
+        })
+        .collect();
+    ui.painter().add(egui::Shape::line(
+        points,
+        Stroke::new(t::BORDER * 1.5, color),
+    ));
+    ui.painter().add(egui::Shape::line(
+        vec![
+            center + vec2(d::PX_3, -d::PX_10),
+            center + vec2(-d::PX_1, -d::PX_7),
+            center + vec2(d::PX_3, -d::PX_4),
+        ],
+        Stroke::new(t::BORDER * 1.5, color),
+    ));
+    reset.clicked()
+}
+
+fn row_help(ui: &mut Ui, l: &Locale, row: Rect, title: &str, tip: &str) {
+    let hovered = ui.rect_contains_pointer(row) && !ui.input(|i| i.pointer.any_down());
+    crate::widgets::help_tooltip(
         ui,
         l,
-        track(s::STABILIZATION_TOP),
+        pos2(row.right() - d::PX_10, row.top() + d::PX_10),
+        title,
+        tip,
+        hovered,
+    );
+}
+
+fn slider_row(
+    ui: &mut Ui,
+    l: &Locale,
+    row: Rect,
+    title: &str,
+    value: &mut u8,
+    ends: (&str, &str),
+    tip: &str,
+) {
+    let min = if title == "Scroll stabilization" {
+        0
+    } else {
+        1
+    };
+    crate::widgets::slider(ui, l, row, title, "", value, min..=5, ends);
+    let gap = if tip.is_empty() { 0. } else { d::PX_36 };
+    ui.painter().text(
+        pos2(row.right() - gap, row.top() + d::PX_10),
+        Align2::RIGHT_CENTER,
+        format!("{}/5", *value),
+        t::semibold(d::PX_14),
+        t::MUTED,
+    );
+    if !tip.is_empty() {
+        row_help(ui, l, row.with_max_y(row.top() + d::PX_24), title, tip);
+    }
+}
+
+fn toggle(ui: &mut Ui, l: &Locale, row: Rect, title: &str, value: &mut bool, tip: &str) {
+    let row = row.with_max_y(row.top() + d::PX_30);
+    let target = if tip.is_empty() {
+        row
+    } else {
+        row.with_max_x(row.right() - d::PX_32)
+    };
+    let label = l.t(title);
+    let response = click(ui, target, title, &label);
+    if response.clicked() {
+        *value = !*value;
+    }
+    let color = crate::widgets::hover_color(&response, t::TEXT, t::ACCENT);
+    crate::widgets::fit_text(
+        ui,
+        row.min + vec2(0., d::PX_5),
+        &label,
+        d::PX_15,
+        target.width() - d::PX_64,
+        target,
+        color,
+    );
+    devices::draw_switch(ui, target.right() - d::PX_52, row.top(), *value, title);
+    if !tip.is_empty() {
+        row_help(ui, l, row.translate(vec2(0., d::PX_5)), title, tip);
+    }
+}
+
+fn pan_options(ui: &mut Ui, l: &Locale, pan: &mut tablet_config::PanScrollSettings, first: Rect) {
+    let defaults = tablet_config::PanScrollSettings::default();
+    let second = rect(
+        first.left(),
+        first.bottom() + s::CARD_GAP,
+        first.width(),
+        s::PRECISION_HEIGHT,
+    );
+    let third = rect(
+        first.left(),
+        second.bottom() + s::CARD_GAP,
+        first.width(),
+        s::SPEED_HEIGHT,
+    );
+    if group(ui, l, first, "Speed and acceleration") {
+        pan.speed = defaults.speed;
+        pan.adaptive_acceleration = defaults.adaptive_acceleration;
+    }
+    slider_row(
+        ui,
+        l,
+        control(first, 0.),
+        "Speed",
+        &mut pan.speed,
+        ("Slow", "Fast"),
+        "How far the content moves for the same pen stroke.",
+    );
+    toggle(
+        ui,
+        l,
+        control(first, s::SLIDER_STEP_PAN),
+        "Adaptive acceleration",
+        &mut pan.adaptive_acceleration,
+        "Fast strokes scroll farther. Slow strokes stay precise.",
+    );
+    if group(ui, l, second, "Direction and precision") {
+        pan.content_follows_pen = defaults.content_follows_pen;
+        pan.axis_lock = defaults.axis_lock;
+        pan.stabilization = defaults.stabilization;
+    }
+    toggle(
+        ui,
+        l,
+        control(second, 0.),
+        "Content follows the pen",
+        &mut pan.content_follows_pen,
+        "Move content with the pen. Turn off to reverse the direction.",
+    );
+    toggle(
+        ui,
+        l,
+        control(second, s::ROW_STEP),
+        "Smart axis lock",
+        &mut pan.axis_lock,
+        "Ignore small sideways deviations during horizontal or vertical strokes.",
+    );
+    slider_row(
+        ui,
+        l,
+        control(second, 2. * s::ROW_STEP),
         "Scroll stabilization",
-        "",
         &mut pan.stabilization,
-        0..=5,
         ("Off", "Strong"),
+        "Higher levels smooth out more pen jitter.",
+    );
+    if group(ui, l, third, "After release") {
+        pan.inertia = defaults.inertia;
+        pan.inertia_duration = defaults.inertia_duration;
+    }
+    toggle(
+        ui,
+        l,
+        control(third, 0.),
+        "Inertial scrolling",
+        &mut pan.inertia,
+        "After a quick stroke, scrolling slows to a stop when you release.",
     );
     ui.add_enabled_ui(pan.inertia, |ui| {
-        crate::widgets::slider(
+        slider_row(
             ui,
             l,
-            track(s::DURATION_TOP),
+            control(third, s::ROW_STEP),
             "Inertia duration",
-            "",
             &mut pan.inertia_duration,
-            1..=5,
             ("Short", "Long"),
-        );
+            "Controls how long scrolling continues after release. Requires inertia.",
+        )
     });
-    let reset = rect(
-        x + s::SPEED_WIDTH - d::PX_176,
-        s::PAN_RESET_TOP - scroll,
-        d::PX_176,
-        d::PX_34,
-    );
-    if devices::button(ui, reset, &l.t("Default")) {
-        *pan = Default::default();
+    if devices::button(
+        ui,
+        rect(
+            third.right() - d::PX_176,
+            third.bottom() + s::CARD_GAP,
+            d::PX_176,
+            d::PX_34,
+        ),
+        &l.t("Default"),
+    ) {
+        *pan = defaults;
+    }
+}
+
+/// Local drag surface. Screen points approximate physical pen travel.
+#[derive(Default)]
+struct Preview {
+    motion: pan::Motion,
+    offset: egui::Vec2,
+}
+impl Preview {
+    fn show(
+        &mut self,
+        ui: &mut Ui,
+        l: &Locale,
+        r: Rect,
+        cfg: &tablet_config::PanScrollSettings,
+        source: egui::ImageSource<'_>,
+    ) {
+        let response = ui
+            .interact(r, ui.id().with("pan-preview"), egui::Sense::drag())
+            .on_hover_cursor(egui::CursorIcon::Grab)
+            .on_hover_text(l.t("Test area"));
+        let now = std::time::SystemTime::now();
+        if response.drag_started() {
+            self.motion.start(now, cfg);
+        }
+        if response.drag_stopped() {
+            self.motion.lift(now, cfg);
+        }
+        let delta = if response.dragged() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+            let v = response.drag_delta() / s::POINTS_PER_MM;
+            self.motion.drag(now, (v.x.into(), v.y.into()), cfg)
+        } else if self.motion.gliding() && cfg.inertia {
+            ui.ctx().request_repaint();
+            self.motion
+                .advance(ui.input(|i| i.stable_dt.into()))
+                .unwrap_or_default()
+        } else {
+            self.motion.cancel();
+            (0., 0.)
+        };
+        let gain = (cfg.v120_per_mm() / tablet_config::v120_per_mm(3)) as f32 * s::POINTS_PER_MM;
+        self.offset += vec2(delta.0 as f32, delta.1 as f32)
+            * if cfg.content_follows_pen { gain } else { -gain };
+        if response.dragged() || self.motion.gliding() || response.hovered() {
+            let painter = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
+            let step = s::GRID_STEP;
+            let origin = r.min
+                + vec2(
+                    self.offset.x.rem_euclid(step),
+                    self.offset.y.rem_euclid(step),
+                );
+            let n = (r.width() / step).ceil() as usize;
+            for i in 0..n {
+                for j in 0..n {
+                    painter.circle_filled(
+                        origin + vec2(i as f32, j as f32) * step,
+                        d::PX_2,
+                        t::ACCENT.gamma_multiply(0.55),
+                    );
+                }
+            }
+        }
+        if !response.dragged() && !self.motion.gliding() {
+            let mut picture = r;
+            if response.hovered() {
+                let phase = ui.input(|i| i.time as f32) * std::f32::consts::TAU / s::DEMO_PERIOD;
+                picture = picture
+                    .shrink(d::PX_8)
+                    .translate(vec2(phase.sin(), phase.cos()) * d::PX_8);
+                ui.ctx().request_repaint();
+            }
+            egui::Image::new(source).paint_at(ui, picture);
+        }
     }
 }

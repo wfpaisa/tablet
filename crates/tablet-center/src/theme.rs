@@ -173,7 +173,10 @@ pub mod frame_layout {
 
 /// Dimensions from the original sidebar CSS.
 pub mod sidebar_layout {
-    pub const BORDER_X: f32 = 200.5;
+    pub const DEFAULT_WIDTH: f32 = 256.;
+    pub const MAX_WIDTH: f32 = 320.;
+    pub const MIN_CONTENT: f32 = 600.;
+    pub const GRIP: f32 = 8.;
     pub const LEFT: f32 = 13.0;
     pub const DEVICE_TOP: f32 = 126.0;
     pub const ITEM_WIDTH: f32 = 175.0;
@@ -700,7 +703,7 @@ pub const DIALOG_SHADOW: Color32 = Color32::from_black_alpha(128);
 
 /// On-screen shortcut dimensions copied from style.css.
 pub mod shortcuts_layout {
-    pub const SIDEBAR_CONTENT_HEIGHT: f32 = 720.;
+    pub const COMPACT_NAV_HEIGHT: f32 = 580.;
     pub const ACTION_GROUP_HEIGHT: f32 = 38.4;
     use egui::Color32;
     pub const RADIAL_SIZES: [f32; 5] = [240., 290., 340., 390., 440.];
@@ -720,24 +723,36 @@ pub mod shortcuts_layout {
     pub const TOGGLE_TOP: f32 = 483.;
     /// Selected entry's name field, below the toggle.
     pub const NAME_TOP: f32 = 541.;
-    pub const GESTURE_TOP: f32 = 213.;
-    pub const GESTURE_SIZE: f32 = 260.;
-    pub const SPEED_TOP: f32 = 499.;
-    pub const SPEED_WIDTH: f32 = 420.;
-    pub const HINT_TOP: f32 = 485.;
-    pub const MOTION_TOP: f32 = 565.;
-    pub const PAN_SPEED_TOP: f32 = 605.;
-    pub const ACCELERATION_TOP: f32 = 711.;
-    pub const PRECISION_TOP: f32 = 773.;
-    pub const FOLLOW_TOP: f32 = 813.;
-    pub const AXIS_TOP: f32 = 863.;
-    pub const STABILIZATION_TOP: f32 = 915.;
-    pub const RELEASE_TOP: f32 = 1045.;
-    pub const INERTIA_TOP: f32 = 1085.;
-    pub const DURATION_TOP: f32 = 1137.;
-    pub const PAN_RESET_TOP: f32 = 1248.;
-    pub const PAN_BOTTOM: f32 = 1314.;
-    pub const HINT_PLAIN_TOP: f32 = 614.;
+    pub const SPLIT_MIN: f32 = 690.;
+    pub const MAX_WIDTH: f32 = 1040.;
+    pub const PREVIEW_MAX: f32 = 380.;
+    pub const PREVIEW_SHARE: f32 = 0.38;
+    pub const CARD_RADIUS: u8 = 14;
+    pub const CARD_GAP: f32 = 24.;
+    pub const INSET: f32 = 20.;
+    pub const TITLE_HEIGHT: f32 = 76.;
+    pub const INTRO_HEIGHT: f32 = 344.;
+    pub const COMPACT_HEIGHT: f32 = 204.;
+    pub const ART_SIZE: f32 = 208.;
+    pub const GRID_STEP: f32 = 22.;
+    pub const POINTS_PER_MM: f32 = 96. / 25.4;
+    pub const DEMO_PERIOD: f32 = 2.;
+    pub const SAVED_SECONDS: f32 = 1.6;
+    pub const COMPACT_ART: f32 = 104.;
+    pub const SPEED_HEIGHT: f32 = 206.;
+    pub const PRECISION_HEIGHT: f32 = 254.;
+    pub const SIMPLE_HEIGHT: f32 = 132.;
+    pub const MENU_MIN: f32 = 304.;
+    pub const MENU_OPTIONS: f32 = 292.;
+    pub const MENU_EDITOR: f32 = 94.;
+    pub const MENU_HINT: f32 = 104.;
+    pub const MENU_TOGGLE: f32 = 220.;
+    pub const MENU_NAME: f32 = 274.;
+    pub const ROW_TOP: f32 = 56.;
+    pub const ROW_STEP: f32 = 48.;
+    pub const SLIDER_STEP_PAN: f32 = 100.;
+    pub const RESET_HEIGHT: f32 = 60.;
+    pub const GROUP_SPACE: f32 = 16.;
     pub const LINE_HEIGHT: f32 = 21.75;
     pub const CELL_GAP: f32 = 6.;
     pub const GRID_PAD: f32 = 13.;
@@ -836,28 +851,33 @@ pub mod settings_layout {
     pub const SECTION_CARD: f32 = 38.;
     pub const SECTION_GAP: f32 = 34.;
     pub const BOTTOM_MARGIN: f32 = 24.;
-    pub const GENERAL_HEIGHT: f32 = 542.;
+    pub const GENERAL_HEIGHT: f32 = 386.;
+    pub const SERVICE_BUTTON: f32 = 219.;
+    pub const SERVICE_RULE: f32 = 293.;
+    pub const LANGUAGE_Y: f32 = 322.;
+    pub const LANGUAGE_RULE: f32 = 375.;
+    pub const SEARCH_LIMIT: usize = 80;
     pub const DEVICE_HEIGHT: f32 = 158.;
     pub const NO_DEVICE_HEIGHT: f32 = 62.;
     pub const BACKUP_HEIGHT: f32 = 190.;
     /// Backups card without the empty-table row, before the rows' heights.
     pub const BACKUP_ROWS_HEIGHT: f32 = 146.;
     /// General rows below the language field.
-    pub const AUTOSTART_Y: f32 = 556.;
-    pub const AUTOSTART_RULE: f32 = 616.5;
-    pub const SHELL_Y: f32 = 647.;
-    pub const HINT_Y: f32 = 686.;
-    pub const BLUR_HEIGHT: f32 = 148.;
-    pub const BLUR_RULE: f32 = 319.5;
+    pub const AUTOSTART_Y: f32 = 395.;
+    pub const AUTOSTART_RULE: f32 = 445.;
+    pub const SHELL_Y: f32 = 465.;
+    pub const HINT_Y: f32 = 504.;
+    pub const BLUR_HEIGHT: f32 = 120.;
+    pub const BLUR_RULE: f32 = CONTENT_TOP + BLUR_HEIGHT;
     pub const BLUR_Y: f32 = 206.;
     pub const BLUR_HINT_Y: f32 = 244.;
     pub const BLUR_UNSUPPORTED_Y: f32 = 272.;
     /// Update row below the blur row, same rhythm.
-    pub const UPDATE_HEIGHT: f32 = BLUR_HEIGHT;
+    pub const UPDATE_HEIGHT: f32 = 148.;
     pub const UPDATE_Y: f32 = BLUR_Y;
     pub const UPDATE_HINT_Y: f32 = BLUR_HINT_Y;
     pub const UPDATE_BUTTON_Y: f32 = 270.;
-    pub const UPDATE_RULE: f32 = BLUR_RULE;
+    pub const UPDATE_RULE: f32 = CONTENT_TOP + UPDATE_HEIGHT;
     pub const DISABLED_THUMB: Color32 = super::MUTED;
     pub const CJK_OFFSET: f32 = -2.;
     pub const INPUT_BORDER: Color32 = Color32::from_gray(118);
@@ -1240,6 +1260,8 @@ pub mod interaction {
     pub const MONITOR_ON_HOVER: C = super::accent_over(super::TEXT, 170);
     pub const SWITCH_TIME: f32 = 0.15;
     /// Pen actions panel sliding in, and the option cards sliding out.
+    pub const PAGE_TIME: f32 = 0.16;
+    pub const PAGE_OPACITY: f32 = 0.65;
     pub const PANEL_SLIDE_TIME: f32 = 0.3;
     /// Quiet period before resizing artwork on the CPU.
     pub const ART_SETTLE_TIME: f64 = 0.15;

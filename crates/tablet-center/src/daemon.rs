@@ -130,12 +130,14 @@ pub struct Worker {
     pub save: mpsc::Sender<Save>,
     pub updates: mpsc::Receiver<Result<Response, String>>,
     pub errors: mpsc::Receiver<String>,
+    pub saved: mpsc::Receiver<()>,
 }
 impl Worker {
     pub fn start(ctx: egui::Context, path: PathBuf, baseline: Config) -> Self {
         let (save, commands) = mpsc::channel::<Save>();
         let (mode_tx, modes) = mpsc::channel();
         let (tx, updates) = mpsc::channel();
+        let (saved_tx, saved) = mpsc::channel();
         let (error_tx, errors) = mpsc::channel();
         let visible = Arc::new(AtomicBool::new(true));
         let active = visible.clone();
@@ -175,6 +177,8 @@ impl Worker {
                             client.ask(&Request::Reload).map_err(|_| {
                                 io::Error::other("Settings saved. Start tabletd to apply them.")
                             })?;
+                            let _ = saved_tx.send(());
+                            ctx.request_repaint();
                             Ok(())
                         })();
                         if let Err(e) = result {
@@ -224,6 +228,7 @@ impl Worker {
             save,
             updates,
             errors,
+            saved,
         }
     }
 }

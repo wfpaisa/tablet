@@ -742,3 +742,26 @@ Pendiente: después de instalar hay que reiniciar la app a mano.
 - Siete ajustes con ayuda al pasar el puntero y botón «?» para fijarla, en los 14 idiomas.
 - La instrucción del gesto precede a los tres grupos nuevos de velocidad, dirección y comportamiento al soltar. Son diferencias intencionales respecto a la referencia.
 - Pasaron just fix, just check y just screens. Revisada la comparación alta de Pan/Scroll. Pendiente comprobar las ayudas con lápiz físico.
+
+## Fases 2–4 — Navegación y paneles adaptables
+
+- Barra lateral de 256 puntos ajustable por arrastre, doble clic para volver
+  al ancho inicial, categorías plegables y búsqueda localizada en Ajustes.
+  La app nativa recuerda tamaño y ancho en el directorio de estado XDG.
+  La simulación no guarda la geometría.
+- Los cuatro editores de atajos y los seis gestos distribuyen vista previa
+  y controles en columnas cuando caben. Se apilan al reducir el espacio.
+  Hay valores numéricos, ayuda contextual y restauración por grupo en
+  Mover y desplazar. Arrastrar sobre la ilustración mueve una cuadrícula
+  con el filtro de movimiento de tabletd. La distancia física es aproximada.
+- Asignación de pantalla conserva el diagrama y separa los controles en
+  tarjetas desplazables. Ajustes alinea las acciones a la derecha, reduce
+  la altura de las filas y permite saltar a secciones desde la barra lateral.
+- Diferencias intencionales frente al HTML original en títulos, márgenes,
+  tarjetas y navegación. El arnés usa las tolerancias de las páginas
+  rediseñadas para gestos y mapeo y verifica las dos columnas a 1100 px.
+  Para Inicio de dispositivos y Touch, compara también con la barra a
+  200 puntos. Se añaden capturas en español a 800 y 1440 px.
+- Pendiente validar el gesto y el guardado de la geometría en una sesión
+  de escritorio con tableta física.
+- Verificados just fix, just check, just screens, just compare y just build.

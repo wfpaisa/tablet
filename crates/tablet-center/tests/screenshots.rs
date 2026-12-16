@@ -95,6 +95,16 @@ fn devices_screenshots() {
             let actual = image::open(out.join(format!("{name}.png")))
                 .unwrap()
                 .to_rgb8();
+            // Compare the responsive pages at the reference sidebar width.
+            // Keep the exported PNG at the new default width.
+            let actual = if matches!(suffix, "touch" | "") {
+                h.state_mut()
+                    .set_sidebar_width(tablet_center::theme::SIDEBAR);
+                h.run_steps(4);
+                image::DynamicImage::ImageRgba8(h.render().unwrap()).to_rgb8()
+            } else {
+                actual
+            };
             let rmse = page_rmse(&reference, &actual);
             println!("{name}: RMSE {rmse:.7}");
             // Replacement icons and restyled sliders differ from the reference on purpose;
@@ -102,7 +112,7 @@ fn devices_screenshots() {
             // uses dark glass shortcut pills.
             let limit = if matches!(
                 suffix,
-                "" | "pen" | "expresskeys" | "display-toggle" | "info"
+                "" | "pen" | "expresskeys" | "display-toggle" | "info" | "mapping"
             ) {
                 0.15
             } else {
@@ -290,12 +300,43 @@ fn shortcuts_screenshots() {
                 .to_rgb8();
             let rmse = page_rmse(&reference, &actual);
             println!("{name}: RMSE {rmse:.7}");
-            // Replacement icons and restyled sliders differ from the reference on purpose;
-            // menu pages also keep their options below the preview, not beside it.
-            if rmse > 0.07 && tablet_center::classic::shortcuts::key(page).is_none() {
+            // The two-column editor replaces the stacked HTML controls. Verify
+            // both cards as well as bounding the overall change from the mock.
+            if page > 0 {
+                let panel = tablet_center::theme::PANEL.r();
+                for x in [310, 1030] {
+                    assert!(
+                        actual.get_pixel(x, 135).0[0].abs_diff(panel) <= 4,
+                        "{name} missing card at {x}"
+                    );
+                }
+                assert!(
+                    (550..790)
+                        .any(|x| actual.get_pixel(x, 135).0
+                            == tablet_center::theme::BG.to_array()[..3]),
+                    "{name} missing column gap"
+                );
+            }
+            if rmse > 0.15 && tablet_center::classic::shortcuts::key(page).is_none() {
                 failures.push((name, rmse));
             }
         }
+    }
+    for (width, height, page) in [(800., 600., 5), (1440., 940., 5), (1440., 940., 1)] {
+        let mut app = tablet_center::App::simulated();
+        app.tab = 1;
+        app.shortcuts.page = page;
+        app.locale = tablet_center::i18n::Locale::new("es");
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(width, height))
+            .wgpu()
+            .build_ui_state(|ui, app: &mut tablet_center::App| app.show(ui), app);
+        h.run_steps(8);
+        let suffix = tablet_center::classic::shortcuts::PAGES[page].0;
+        h.render()
+            .unwrap()
+            .save(out.join(format!("classic-dark-es-{suffix}-{width}.png")))
+            .unwrap();
     }
     assert!(failures.is_empty(), "{failures:?}");
 }

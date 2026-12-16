@@ -62,6 +62,8 @@ enum UpdateEvent {
 #[derive(Default)]
 pub struct State {
     pub language: String,
+    search: String,
+    search_scroll: f32,
     pub select: Option<usize>,
     pub dialog: Option<Dialog>,
     pub title: String,
@@ -290,15 +292,18 @@ fn label(ui: &Ui, l: &Locale, x: f32, y: f32, s: &str, size: f32) {
     text(ui, x, y + offset, &l.t(s), size, t::TEXT);
 }
 fn rule(ui: &Ui, y: f32) {
-    ui.painter()
-        .hline(s::PX_48..=s::PX_808, y, Stroke::new(s::PX_1, t::LINE));
+    ui.painter().hline(
+        s::PX_48..=crate::widgets::view(ui).width() - s::PX_48,
+        y,
+        Stroke::new(s::PX_1, t::LINE),
+    );
 }
 fn toggle(ui: &mut Ui, l: &Locale, y: f32, s: &str, value: &mut bool, enabled: bool) -> bool {
     let s = l.t(s);
-    let x = s::PX_48 + width(ui, &s, s::PX_15) + s::PX_20;
+    let x = crate::widgets::view(ui).width() - s::PX_48 - s::PX_52;
     text(ui, s::PX_48, y + s::PX_5, &s, s::PX_15, t::TEXT);
     let progress = if enabled {
-        crate::widgets::switch_progress(ui, (&s, y.to_bits()), *value, t::interaction::SWITCH_TIME)
+        crate::widgets::switch_progress(ui, &s, *value, t::interaction::SWITCH_TIME)
     } else if *value {
         1.
     } else {
@@ -336,7 +341,8 @@ fn toggle(ui: &mut Ui, l: &Locale, y: f32, s: &str, value: &mut bool, enabled: b
 }
 fn field(ui: &mut Ui, y: f32, value: &str, state: &mut State) {
     state.field_y = y;
-    let r = rect(s::PX_48, y, s::PX_200, s::PX_36);
+    let x = crate::widgets::view(ui).width() - s::PX_48 - s::PX_200;
+    let r = rect(x, y, s::PX_200, s::PX_36);
     let response = click(ui, r, "settings-select", value);
     ui.painter().rect_filled(
         r,
@@ -357,13 +363,26 @@ fn field(ui: &mut Ui, y: f32, value: &str, state: &mut State) {
             StrokeKind::Inside,
         );
     }
-    text(ui, s::PX_61, y + s::PX_8, value, s::PX_15, t::TEXT);
+    text(
+        ui,
+        x + s::PX_61 - s::PX_48,
+        y + s::PX_8,
+        value,
+        s::PX_15,
+        t::TEXT,
+    );
     ui.painter().line_segment(
-        [pos2(s::PX_225, y + s::PX_15), pos2(s::PX_230, y + s::PX_20)],
+        [
+            pos2(x + s::PX_225 - s::PX_48, y + s::PX_15),
+            pos2(x + s::PX_230 - s::PX_48, y + s::PX_20),
+        ],
         Stroke::new(s::PX_1_6, t::MUTED),
     );
     ui.painter().line_segment(
-        [pos2(s::PX_230, y + s::PX_20), pos2(s::PX_235, y + s::PX_15)],
+        [
+            pos2(x + s::PX_230 - s::PX_48, y + s::PX_20),
+            pos2(x + s::PX_235 - s::PX_48, y + s::PX_15),
+        ],
         Stroke::new(s::PX_1_6, t::MUTED),
     );
 
@@ -412,6 +431,108 @@ fn section(ui: &Ui, l: &Locale, y: f32, key: &str, width: f32, height: f32) -> f
     );
     top + height + s::SECTION_GAP
 }
+/// Search the localized section and control names, then jump to the chosen row.
+pub fn sidebar(ui: &mut Ui, width: f32, l: &Locale, state: &mut State, connected: bool) {
+    use t::sidebar_layout as nav;
+    let field = rect(nav::LEFT, nav::DEVICE_TOP, width - 2. * nav::LEFT, s::PX_36);
+    let hint = l.t("Search settings");
+    let search = crate::widgets::text_field(ui, field, &mut state.search, &hint, s::SEARCH_LIMIT);
+    search.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, &hint));
+    if search.changed() {
+        state.search_scroll = 0.;
+    }
+    let clip = rect(
+        nav::LEFT,
+        nav::ITEM_TOP,
+        field.width(),
+        crate::widgets::view(ui).bottom() - nav::ITEM_TOP - nav::FOOTER,
+    );
+    let mut results = ui.new_child(egui::UiBuilder::new().max_rect(clip));
+    results.set_clip_rect(clip);
+    let ui = &mut results;
+    if crate::widgets::contains_pointer(ui, clip) {
+        state.search_scroll -= crate::widgets::page_wheel(ui);
+    }
+
+    let query = state.search.trim().to_lowercase();
+    let general = s::SECTION_TOP
+        + s::SECTION_CARD
+        + s::SECTION_GAP
+        + if connected {
+            s::DEVICE_HEIGHT
+        } else {
+            s::NO_DEVICE_HEIGHT
+        };
+    let driver = general + s::BLUR_HEIGHT + s::UPDATE_HEIGHT;
+    let backup = driver + s::GENERAL_HEIGHT + s::SECTION_CARD + s::SECTION_GAP;
+    let mut y = nav::ITEM_TOP;
+    for (key, target, section) in [
+        ("Devices manager", s::SECTION_TOP, true),
+        ("General settings", general, true),
+        ("Blur background", general, false),
+        (
+            "Check for updates at startup",
+            general + s::BLUR_HEIGHT,
+            false,
+        ),
+        ("Driver service", driver, false),
+        ("Restart Driver", driver, false),
+        ("Language", driver + s::LANGUAGE_Y - s::PX_206, false),
+        (
+            "Tablet Center autostart",
+            driver + s::AUTOSTART_Y - s::PX_206,
+            false,
+        ),
+        (
+            "On-screen shortcuts in GNOME Shell",
+            driver + s::SHELL_Y - s::PX_206,
+            false,
+        ),
+        ("Backup & restore", backup, true),
+    ] {
+        let title = l.t(key);
+        if (query.is_empty() && !section) || !title.to_lowercase().contains(&query) {
+            continue;
+        }
+        let r = rect(
+            nav::LEFT,
+            y - state.search_scroll,
+            field.width(),
+            nav::ITEM_HEIGHT,
+        );
+        let response = click(ui, r, ("jump", key), &title);
+        if response.hovered() {
+            ui.painter()
+                .rect_filled(r, t::RADIUS, t::interaction::WHITE_6);
+        }
+        crate::widgets::fit_text(
+            ui,
+            r.min + vec2(t::SPACE_12, t::SPACE_12),
+            &title,
+            s::PX_15,
+            r.width() - 2. * t::SPACE_12,
+            r,
+            t::TEXT,
+        );
+        if response.clicked() {
+            state.scroll = target - s::SECTION_TOP;
+        }
+        y += nav::ITEM_STEP;
+    }
+    let max = (y - clip.bottom()).max(0.);
+    let offset = state.search_scroll.clamp(0., max);
+    if offset != state.search_scroll {
+        state.search_scroll = offset;
+        ui.ctx().request_repaint();
+    }
+    crate::widgets::scroll_indicator(
+        ui,
+        egui::Id::new("settings-search"),
+        crate::widgets::scroll_track(clip),
+        &mut state.search_scroll,
+        max,
+    );
+}
 pub fn show(ui: &mut Ui, l: &mut Locale, c: &mut Config, status: &Response, state: &mut State) {
     let bounds = crate::widgets::view(ui);
     if state.dialog.is_none() {
@@ -441,7 +562,10 @@ pub fn show(ui: &mut Ui, l: &mut Locale, c: &mut Config, status: &Response, stat
         + s::BOTTOM_MARGIN;
     let max_scroll = (total - bounds.bottom()).max(s::PX_0);
     if max_scroll > s::PX_0 {
-        state.scroll = (state.scroll - crate::widgets::page_wheel(ui)).clamp(s::PX_0, max_scroll);
+        if crate::widgets::contains_pointer(ui, bounds) && state.select.is_none() {
+            state.scroll -= crate::widgets::page_wheel(ui);
+        }
+        state.scroll = state.scroll.clamp(s::PX_0, max_scroll);
     } else {
         state.scroll = s::PX_0;
     }
@@ -525,12 +649,17 @@ fn general(ui: &mut Ui, l: &Locale, c: &mut Config, status: &Response, state: &m
         if status.ok { "Running" } else { "Not running" },
         s::PX_15,
     );
-    rule(ui, s::PX_295_5 - o);
+
     let restart = l.t("Restart Driver");
     let restart_width = width(ui, &restart, s::PX_15) + s::PX_36;
     if button(
         ui,
-        rect(s::PX_48, s::PX_326 - o, restart_width, s::PX_33),
+        rect(
+            bounds.width() - s::PX_48 - restart_width,
+            s::SERVICE_BUTTON - o,
+            restart_width,
+            s::PX_33,
+        ),
         &restart,
     ) && !state.busy
     {
@@ -539,15 +668,15 @@ fn general(ui: &mut Ui, l: &Locale, c: &mut Config, status: &Response, state: &m
             Ok(Update::Done("Driver restarted".into()))
         });
     }
-    rule(ui, s::PX_389_5 - o);
-    label(ui, l, s::PX_48, s::PX_422 - o, "Language", s::PX_18);
+    rule(ui, s::SERVICE_RULE - o);
+    label(ui, l, s::PX_48, s::LANGUAGE_Y - o, "Language", s::PX_18);
     let value = LANGUAGES
         .iter()
         .find(|(id, _)| *id == state.language)
         .map(|(_, v)| *v)
         .unwrap_or("English");
-    field(ui, s::PX_460 - o, value, state);
-    rule(ui, s::PX_525_5 - o);
+    field(ui, s::LANGUAGE_Y - s::PX_8 - o, value, state);
+    rule(ui, s::LANGUAGE_RULE - o);
     let old = state.autostart;
     if toggle(
         ui,
@@ -667,7 +796,12 @@ fn update_row(ui: &mut Ui, l: &Locale, state: &mut State, o: f32) {
         (None, false) => l.t("Check now"),
     };
     let w = width(ui, &caption, s::PX_15) + s::PX_36;
-    let r = rect(s::PX_48, s::UPDATE_BUTTON_Y - o, w, s::PX_33);
+    let r = rect(
+        crate::widgets::view(ui).width() - s::PX_48 - w,
+        s::UPDATE_BUTTON_Y - o,
+        w,
+        s::PX_33,
+    );
     if state.update.is_some() && !state.updating {
         // The install action stands out in the accent colour.
         let response = click(ui, r, "update-install", &caption);
@@ -804,6 +938,7 @@ fn select_overlay(ui: &mut Ui, l: &mut Locale, state: &mut State) {
     }
     let enter = ui.input(|i| i.key_pressed(egui::Key::Enter) || i.key_pressed(egui::Key::Space));
     let field_y = state.field_y;
+    let field_x = crate::widgets::view(ui).width() - s::PX_48 - s::PX_200;
     let h = (entries.len() as f32 * s::PX_33_6 + s::PX_10).min(s::PX_320);
     let below = crate::widgets::view(ui).bottom() - field_y - s::PX_36 - s::PX_8;
     let y = if below >= h || below >= field_y - s::PX_8 {
@@ -820,11 +955,11 @@ fn select_overlay(ui: &mut Ui, l: &mut Locale, state: &mut State) {
     egui::Area::new(layer.id)
         .order(layer.order)
         .constrain(false)
-        .fixed_pos(pos2(s::PX_48, y))
+        .fixed_pos(pos2(field_x, y))
         .show(ui.ctx(), |ui| {
             ui.set_clip_rect(window);
             crate::widgets::shifted_access(ui);
-            let r = rect(s::PX_48, y, s::PX_200, h);
+            let r = rect(field_x, y, s::PX_200, h);
             shadow(
                 ui,
                 r,
@@ -916,8 +1051,8 @@ fn select_overlay(ui: &mut Ui, l: &mut Locale, state: &mut State) {
     if ui.input(|i| i.key_pressed(egui::Key::Escape))
         || ui.input(|i| i.pointer.any_pressed())
             && crate::widgets::press(ui).is_some_and(|p| {
-                !rect(s::PX_48, y, s::PX_200, h).contains(p)
-                    && !rect(s::PX_48, field_y, s::PX_200, s::PX_36).contains(p)
+                !rect(field_x, y, s::PX_200, h).contains(p)
+                    && !rect(field_x, field_y, s::PX_200, s::PX_36).contains(p)
             })
     {
         state.select = None;

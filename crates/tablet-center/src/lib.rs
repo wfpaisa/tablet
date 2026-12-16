@@ -30,9 +30,18 @@ pub struct App {
     worker: Option<daemon::Worker>,
     installed: bool,
     fitted: bool,
+    sidebar_width: f32,
+    window_size: Option<egui::Vec2>,
+    saved_at: Option<std::time::Instant>,
+    last_page: Option<(usize, usize)>,
+    transition_start: f64,
     shell_language: String,
 }
 impl App {
+    pub fn set_sidebar_width(&mut self, width: f32) {
+        self.sidebar_width = width.clamp(theme::SIDEBAR, theme::sidebar_layout::MAX_WIDTH);
+    }
+
     pub fn simulated() -> Self {
         let mut app = Self {
             blur: None,
@@ -79,6 +88,11 @@ impl App {
             worker: None,
             installed: false,
             fitted: false,
+            window_size: None,
+            saved_at: None,
+            last_page: None,
+            transition_start: f64::NEG_INFINITY,
+            sidebar_width: theme::sidebar_layout::DEFAULT_WIDTH,
             shell_language: String::new(),
         };
         app.settings.update_check = true;
@@ -273,7 +287,11 @@ impl App {
                     }
                 }
             }
+            while worker.saved.try_recv().is_ok() {
+                self.saved_at = Some(std::time::Instant::now());
+            }
             while let Ok(error) = worker.errors.try_recv() {
+                self.saved_at = None;
                 self.settings.notify(self.locale.t(&error));
                 self.error = Some(error);
             }
@@ -296,17 +314,44 @@ impl App {
                 style.visuals.text_options.color_transfer_function =
                     egui::epaint::FontColorTransferFunction::Gamma(theme::TEXT_GAMMA)
             });
-            frame::show(ui, r);
+
             let connected = self.status.device.is_some();
+            let sidebar = classic::resize_sidebar(ui, &mut self.sidebar_width);
+            frame::show(ui, r, sidebar);
             classic::navigation(
+                sidebar,
                 ui,
                 r.height(),
                 &self.locale,
                 &mut self.tab,
                 self.settings.update.is_some(),
             );
+            if let Some(at) = self.saved_at {
+                let fade = 1. - at.elapsed().as_secs_f32() / theme::shortcuts_layout::SAVED_SECONDS;
+                if fade > 0. {
+                    use theme::devices_layout as d;
+                    let p = egui::pos2(sidebar - d::PX_32, d::PX_20);
+                    let stroke = egui::Stroke::new(
+                        d::PX_2,
+                        theme::settings_layout::RUNNING.gamma_multiply((fade * 2.).min(1.)),
+                    );
+                    ui.painter()
+                        .line_segment([p, p + egui::vec2(d::PX_4, d::PX_4)], stroke);
+                    ui.painter().line_segment(
+                        [
+                            p + egui::vec2(d::PX_4, d::PX_4),
+                            p + egui::vec2(d::PX_12, -d::PX_4),
+                        ],
+                        stroke,
+                    );
+                    ui.ctx().request_repaint();
+                } else {
+                    self.saved_at = None;
+                }
+            }
             if self.tab == 0 && connected {
                 classic::sidebar(
+                    sidebar,
                     ui,
                     &self.locale,
                     &mut self.page,
@@ -317,14 +362,22 @@ impl App {
                         }),
                 );
             } else if self.tab == 1 {
-                classic::shortcuts::sidebar(ui, &self.locale, &mut self.shortcuts);
+                classic::shortcuts::sidebar(sidebar, ui, &self.locale, &mut self.shortcuts);
+            } else if self.tab == 2 {
+                classic::settings::sidebar(
+                    ui,
+                    sidebar,
+                    &self.locale,
+                    &mut self.settings,
+                    self.status.device.is_some(),
+                );
             }
             // Pages keep their original header-based layout on a layer shifted
             // under the title bar; full-width pages also move right of the sidebar.
-            let shift = if self.tab == 2 || !connected {
-                theme::SIDEBAR
+            let shift = if self.tab == 2 || (self.tab == 0 && !connected) {
+                sidebar
             } else {
-                0.
+                sidebar - theme::SIDEBAR
             };
             let layer = egui::LayerId::new(ui.layer_id().order, egui::Id::new("page"));
             ui.ctx().set_transform_layer(
@@ -336,9 +389,33 @@ impl App {
             crate::widgets::shifted_access(&page);
             let view = crate::widgets::view(&page);
             page.set_clip_rect(egui::Rect::from_min_max(
-                egui::pos2(view.left().max(theme::SIDEBAR - shift), theme::HEADER),
+                egui::pos2(view.left().max(sidebar - shift), theme::HEADER),
                 view.max,
             ));
+            let location = (
+                self.tab,
+                if self.tab == 1 {
+                    self.shortcuts.page
+                } else {
+                    self.page
+                },
+            );
+            let now = ui.input(|i| i.time);
+            if self
+                .last_page
+                .replace(location)
+                .is_some_and(|previous| previous != location)
+            {
+                self.transition_start = now;
+            }
+            let progress = (now - self.transition_start) as f32 / theme::interaction::PAGE_TIME;
+            if progress < 1. {
+                page.set_opacity(egui::lerp(
+                    theme::interaction::PAGE_OPACITY..=1.,
+                    progress.max(0.),
+                ));
+                ui.ctx().request_repaint();
+            }
             self.pages(&mut page, old_page);
         }
         if let Some(worker) = &mut self.worker {
@@ -371,6 +448,15 @@ impl App {
     }
 }
 impl eframe::App for App {
+    fn on_exit(&mut self) {
+        if let Err(err) = self
+            .window_size
+            .map(|size| system::save_geometry(size, self.sidebar_width))
+            .transpose()
+        {
+            eprintln!("Could not save window size: {err}");
+        }
+    }
     fn clear_color(&self, _: &egui::Visuals) -> [f32; 4] {
         theme::CLEAR.to_normalized_gamma_f32()
     }
@@ -397,6 +483,15 @@ impl eframe::App for App {
             tablet.run_grab(ui.ctx(), frame);
         }
 
+        if self.worker.is_some()
+            && ui.input(|i| {
+                i.viewport().maximized != Some(true)
+                    && i.viewport().minimized != Some(true)
+                    && i.viewport().fullscreen != Some(true)
+            })
+        {
+            self.window_size = Some(ui.ctx().content_rect().size());
+        }
         self.show(ui);
     }
 }

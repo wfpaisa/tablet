@@ -11,26 +11,58 @@ use crate::{
     widgets::{click, rect, text, text_fit},
 };
 use egui::{pos2, Align2, Stroke, StrokeKind, Ui};
+/// Keep the page usable when a window shrinks, without losing the preferred width.
+pub fn resize_sidebar(ui: &mut Ui, preferred: &mut f32) -> f32 {
+    let bounds = ui.ctx().content_rect();
+    let max = (bounds.width() - layout::MIN_CONTENT).clamp(t::SIDEBAR, layout::MAX_WIDTH);
+    let width = preferred.min(max);
+    let grip = rect(
+        width - layout::GRIP / 2.,
+        t::TITLE_BAR,
+        layout::GRIP,
+        bounds.height() - t::TITLE_BAR,
+    );
+    // Keep the divider above both the page and the navigation scroll thumb.
+    let layer = egui::LayerId::new(egui::Order::Middle, ui.id().with("divider"));
+    let divider = ui.new_child(egui::UiBuilder::new().layer_id(layer).max_rect(grip));
+    let response = divider
+        .interact(
+            grip,
+            ui.id().with("sidebar-grip"),
+            egui::Sense::click_and_drag(),
+        )
+        .on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
+    if response.double_clicked() {
+        *preferred = layout::DEFAULT_WIDTH;
+    } else if response.dragged() {
+        *preferred = response
+            .interact_pointer_pos()
+            .map_or(width, |p| p.x)
+            .round()
+            .clamp(t::SIDEBAR, max);
+    }
+    preferred.min(max)
+}
+
 /// Left column shared by every tab: the Devices | Shortcuts switch on top,
 /// Settings pinned to the bottom. Tabs draw their own
 /// navigation between both.
 pub fn navigation(
+    width: f32,
     ui: &mut Ui,
     h: f32,
     locale: &crate::i18n::Locale,
     tab: &mut usize,
     update: bool,
 ) {
+    let item_width = width - layout::LEFT * 2.;
     ui.painter().rect_filled(
-        rect(1., 1., t::SIDEBAR - 1., h - 2.),
+        rect(1., 1., width - 1., h - 2.),
         t::SQUARE,
         t::sidebar(ui.ctx()),
     );
-    ui.painter().vline(
-        layout::BORDER_X,
-        1. ..=h - 1.,
-        Stroke::new(t::BORDER, t::LINE),
-    );
+    ui.painter()
+        .vline(width + 0.5, 1. ..=h - 1., Stroke::new(t::BORDER, t::LINE));
     egui::Image::new(assets::LOGO).paint_at(
         ui,
         rect(
@@ -51,7 +83,7 @@ pub fn navigation(
         rect(
             layout::LEFT,
             layout::SWITCH_TOP,
-            layout::ITEM_WIDTH,
+            item_width,
             layout::SWITCH_HEIGHT,
         ),
         layout::SWITCH_RADIUS,
@@ -59,7 +91,7 @@ pub fn navigation(
         Stroke::new(t::BORDER, t::LINE),
         StrokeKind::Inside,
     );
-    let segment = (layout::ITEM_WIDTH - 2. * layout::SWITCH_PAD - layout::SWITCH_GAP) / 2.;
+    let segment = (item_width - 2. * layout::SWITCH_PAD - layout::SWITCH_GAP) / 2.;
     for (i, short, label) in [
         (0, "Devices", "Devices"),
         (1, "Shortcuts", "On-screen shortcuts"),
@@ -104,9 +136,9 @@ pub fn navigation(
     }
     let top = h - layout::FOOTER;
     ui.painter()
-        .hline(1. ..=t::SIDEBAR, top + 0.5, Stroke::new(t::BORDER, t::LINE));
+        .hline(1. ..=width, top + 0.5, Stroke::new(t::BORDER, t::LINE));
     let y = top + layout::FOOTER_ITEM_TOP;
-    let r = rect(layout::LEFT, y, layout::ITEM_WIDTH, layout::ITEM_HEIGHT);
+    let r = rect(layout::LEFT, y, item_width, layout::ITEM_HEIGHT);
     let response = click(ui, r, ("tab", 2), "Settings");
     if *tab == 2 {
         ui.painter().rect_filled(r, t::RADIUS, t::ACCENT);
@@ -142,10 +174,7 @@ pub fn navigation(
         *tab = 2;
     }
     ui.painter().text(
-        pos2(
-            t::SIDEBAR - layout::VERSION_RIGHT,
-            h - layout::VERSION_BOTTOM,
-        ),
+        pos2(width - layout::VERSION_RIGHT, h - layout::VERSION_BOTTOM),
         Align2::RIGHT_BOTTOM,
         format!("v{}", crate::update::CURRENT),
         t::font(layout::VERSION_FONT),
@@ -154,17 +183,19 @@ pub fn navigation(
 }
 /// Device pages under the switch.
 pub fn sidebar(
+    width: f32,
     ui: &mut Ui,
     locale: &crate::i18n::Locale,
     page: &mut usize,
     device: Option<&tablet_config::DeviceInfo>,
     touch: bool,
 ) {
+    let item_width = width - layout::LEFT * 2.;
     ui.painter().rect_filled(
         rect(
             layout::LEFT,
             layout::DEVICE_TOP,
-            layout::ITEM_WIDTH,
+            item_width,
             layout::DEVICE_HEIGHT,
         ),
         t::RADIUS,
@@ -192,7 +223,7 @@ pub fn sidebar(
         rect(
             layout::LEFT,
             layout::DEVICE_TOP,
-            layout::ITEM_WIDTH,
+            item_width,
             layout::DEVICE_HEIGHT,
         ),
         "overview",
@@ -209,9 +240,7 @@ pub fn sidebar(
         layout::DEVICE_FONT,
         layout::DEVICE_FONT_MIN,
         t::TEXT,
-        layout::LEFT + layout::ITEM_WIDTH
-            - layout::DEVICE_LABEL_LEFT
-            - layout::DEVICE_LABEL_RIGHT_PAD,
+        layout::LEFT + item_width - layout::DEVICE_LABEL_LEFT - layout::DEVICE_LABEL_RIGHT_PAD,
     );
     let mut items = vec![(0, 3, "Pen")];
     if device.is_none_or(|d| tablet_config::express_key_count(d.product) > 0) {
@@ -228,7 +257,7 @@ pub fn sidebar(
         let y = layout::ITEM_TOP + i as f32 * layout::ITEM_STEP;
         let response = click(
             ui,
-            rect(layout::LEFT, y, layout::ITEM_WIDTH, layout::ITEM_HEIGHT),
+            rect(layout::LEFT, y, item_width, layout::ITEM_HEIGHT),
             ("page", i),
             label,
         );
@@ -238,7 +267,7 @@ pub fn sidebar(
         }
         if *page == target {
             ui.painter().rect_filled(
-                rect(layout::LEFT, y, layout::ITEM_WIDTH, layout::ITEM_HEIGHT),
+                rect(layout::LEFT, y, item_width, layout::ITEM_HEIGHT),
                 t::RADIUS,
                 t::ACCENT,
             );
@@ -260,8 +289,8 @@ pub fn sidebar(
             ),
             &locale.t(label),
             layout::FONT,
-            layout::LEFT + layout::ITEM_WIDTH - layout::LABEL_LEFT - layout::LABEL_PAD,
-            rect(layout::LEFT, y, layout::ITEM_WIDTH, layout::ITEM_HEIGHT),
+            layout::LEFT + item_width - layout::LABEL_LEFT - layout::LABEL_PAD,
+            rect(layout::LEFT, y, item_width, layout::ITEM_HEIGHT),
             t::TEXT,
         );
         if response.clicked() {

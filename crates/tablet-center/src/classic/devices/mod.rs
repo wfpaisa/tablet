@@ -46,6 +46,7 @@ pub struct State {
     /// Action groups whose open state differs from the default (only the first open).
     pub toggled_groups: std::collections::BTreeSet<usize>,
     pub action_scroll: f32,
+    mapping_scroll: f32,
     pub action_dialog: Option<String>,
     pub command: String,
     pub modifiers: [bool; 4],
@@ -403,24 +404,7 @@ fn radio(ui: &mut Ui, x: f32, y: f32, label: &str, on: bool) -> bool {
     .clicked()
 }
 pub fn switch(ui: &mut Ui, x: f32, y: f32, on: &mut bool, label: &str) -> bool {
-    let progress =
-        crate::widgets::switch_progress(ui, (label, y.to_bits()), *on, t::interaction::SWITCH_TIME);
-    ui.painter().rect_filled(
-        rect(x, y, d::PX_52, d::PX_30),
-        15,
-        egui::Color32::from(egui::lerp(
-            egui::Rgba::from(t::TRACK)..=egui::Rgba::from(t::ACCENT),
-            progress,
-        )),
-    );
-    ui.painter().circle_filled(
-        pos2(
-            x + d::PX_14 + (d::PX_38 - d::PX_14) * progress,
-            y + d::PX_15,
-        ),
-        d::PX_12,
-        t::THUMB,
-    );
+    draw_switch(ui, x, y, *on, (label, y.to_bits()));
     text(ui, x + d::PX_64, y + d::PX_5, label, d::PX_15, t::MUTED);
     let changed = click(ui, rect(x, y, d::PX_210, d::PX_30), label, label).clicked();
     if changed {
@@ -536,7 +520,7 @@ pub fn show(
             }
         }
         8 => touch_ring(ui, l, c, status, s),
-        2 => mapping(ui, l, c, status),
+        2 => mapping(ui, l, c, status, &mut s.mapping_scroll),
         3 => {
             let scale = (h * d::TOGGLE_HEIGHT_VH / d::PX_300).min(1.);
             toggle(ui, l, d::PX_650, d::PX_168, scale, c, status, s.native);
@@ -673,4 +657,30 @@ fn link_button(ui: &mut Ui, r: egui::Rect, label: &str) -> bool {
         crate::widgets::hover_color(&response, t::MUTED, t::TEXT),
     );
     response.clicked()
+}
+
+pub(super) fn draw_switch(
+    ui: &Ui,
+    x: f32,
+    y: f32,
+    on: bool,
+    id: impl std::hash::Hash + std::fmt::Debug,
+) {
+    let progress = crate::widgets::switch_progress(ui, id, on, t::interaction::SWITCH_TIME);
+    ui.painter().rect_filled(
+        rect(x, y, d::PX_52, d::PX_30),
+        15,
+        egui::Color32::from(egui::lerp(
+            egui::Rgba::from(t::TRACK)..=egui::Rgba::from(t::ACCENT),
+            progress,
+        )),
+    );
+    ui.painter().circle_filled(
+        pos2(
+            x + d::PX_14 + (d::PX_38 - d::PX_14) * progress,
+            y + d::PX_15,
+        ),
+        d::PX_12,
+        t::THUMB,
+    );
 }

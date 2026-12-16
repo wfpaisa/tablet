@@ -10,7 +10,7 @@ pub fn inner(ctx: &egui::Context) -> Rect {
     ctx.content_rect().shrink(t::BORDER)
 }
 
-pub fn show(ui: &mut Ui, r: Rect) {
+pub fn show(ui: &mut Ui, r: Rect, sidebar: f32) {
     // The title bar has no fill of its own: the sidebar (with the logo) and
     // the content run up to the top edge. In glass mode the content fill
     // stops at the sidebar so both alphas stay independent.
@@ -18,7 +18,7 @@ pub fn show(ui: &mut Ui, r: Rect) {
     let left = if t::glass(ui.ctx()) {
         radius.nw = t::SQUARE;
         radius.sw = t::SQUARE;
-        t::SIDEBAR
+        sidebar
     } else {
         0.
     };

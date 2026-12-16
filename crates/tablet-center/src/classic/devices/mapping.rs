@@ -1,12 +1,31 @@
 //! Mapping page: display, portion and orientation of the pen area.
 use super::*;
 
-pub(super) fn mapping(ui: &mut Ui, l: &Locale, c: &mut Config, status: &Response) {
+pub(super) fn mapping(
+    ui: &mut Ui,
+    l: &Locale,
+    c: &mut Config,
+    status: &Response,
+    scroll: &mut f32,
+) {
     let w = crate::widgets::view(ui).right();
     let h = crate::widgets::view(ui).bottom();
+    use crate::classic::shortcuts::card;
+    use t::shortcuts_layout as layout;
+    ui.painter().text(
+        pos2(d::PX_201 + layout::CARD_GAP, t::HEADER + layout::INSET),
+        egui::Align2::LEFT_TOP,
+        l.t("Mapping"),
+        t::semibold(d::PX_26),
+        t::TEXT,
+    );
+    let top = t::HEADER + layout::TITLE_HEIGHT;
     let fw = w - d::PX_201 - d::PX_56 - d::PX_340;
-    let scale = (fw / d::PX_600).min((h - d::PX_170) / d::PX_670);
-    let origin = pos2(d::PX_229 + (fw - d::PX_600 * scale) / d::PX_2, d::PX_168);
+    let scale = (fw / d::PX_600).min((h - top - layout::CARD_GAP) / d::PX_670);
+    let origin = pos2(
+        d::PX_229 + (fw - d::PX_600 * scale) / d::PX_2,
+        top + layout::INSET,
+    );
     let rr = |x, y, ww, hh| {
         rect(
             origin.x + x * scale,
@@ -216,11 +235,55 @@ pub(super) fn mapping(ui: &mut Ui, l: &Locale, c: &mut Config, status: &Response
     portion(ui, "screen", screen_bounds, &mut c.mapping.screen_portion);
     portion(ui, "tablet", full, &mut c.mapping.tablet_portion);
     let x = w - d::PX_329;
-    text(ui, x, d::PX_209, &l.t("Display mapping"), d::PX_16, t::TEXT);
+    let first_height = d::PX_90 + ds.len() as f32 * d::PX_29;
+    let area_height = d::PX_120;
+    let second = first_height + layout::CARD_GAP;
+    let third = second + area_height + layout::CARD_GAP;
+    let reset = third + area_height + d::PX_60 + layout::CARD_GAP;
+    let viewport = rect(x - layout::INSET, top, w - x + layout::INSET, h - top);
+    let max_scroll = (reset + layout::RESET_HEIGHT - viewport.height()).max(0.);
+    if crate::widgets::contains_pointer(ui, crate::widgets::view(ui)) {
+        *scroll -= crate::widgets::page_wheel(ui);
+    }
+    *scroll = scroll.clamp(0., max_scroll);
+    crate::widgets::scroll_indicator(
+        ui,
+        egui::Id::new("mapping-scroll"),
+        crate::widgets::scroll_track(viewport),
+        scroll,
+        max_scroll,
+    );
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(viewport));
+    child.set_clip_rect(viewport);
+    let ui = &mut child;
+    let start = top - *scroll;
+    for (offset, height, key) in [
+        (0., first_height, "Display mapping"),
+        (second, area_height, "Screen area"),
+        (third, area_height + d::PX_60, "Tablet area"),
+    ] {
+        card(
+            ui,
+            rect(
+                viewport.left(),
+                start + offset,
+                viewport.width() - layout::CARD_GAP,
+                height,
+            ),
+        );
+        ui.painter().text(
+            pos2(x, start + offset + layout::INSET),
+            egui::Align2::LEFT_TOP,
+            l.t(key),
+            t::semibold(d::PX_17),
+            t::TEXT,
+        );
+    }
+    let rows = start + layout::ROW_TOP;
     if radio(
         ui,
         x,
-        d::PX_241,
+        rows,
         &l.t("Map to all displays"),
         c.mapping.display.is_none(),
     ) {
@@ -237,44 +300,21 @@ pub(super) fn mapping(ui: &mut Ui, l: &Locale, c: &mut Config, status: &Response
         if radio(
             ui,
             x,
-            d::PX_270 + i as f32 * d::PX_29,
+            rows + (i + 1) as f32 * d::PX_29,
             &label,
             c.mapping.display.as_ref() == Some(&d.id),
         ) {
             c.mapping.display = Some(d.id.clone());
         }
     }
-    for (y, label, full_label, p) in [
-        (
-            d::PX_356,
-            "Screen area",
-            "Full screen",
-            &mut c.mapping.screen_portion,
-        ),
-        (
-            d::PX_568,
-            "Tablet area",
-            "Use full area",
-            &mut c.mapping.tablet_portion,
-        ),
+    for (y, full_label, p) in [
+        (rows + second, "Full screen", &mut c.mapping.screen_portion),
+        (rows + third, "Use full area", &mut c.mapping.tablet_portion),
     ] {
-        text(ui, x, y - 1., &l.t(label), d::PX_16, t::TEXT);
-        if radio(
-            ui,
-            x,
-            y + d::PX_30 + if y > d::PX_500 { 1. } else { 0. },
-            &l.t(full_label),
-            p.is_none(),
-        ) {
+        if radio(ui, x, y, &l.t(full_label), p.is_none()) {
             *p = None;
         }
-        if radio(
-            ui,
-            x,
-            y + d::PX_59 + if y > d::PX_500 { 1. } else { 0. },
-            &l.t("Portion"),
-            p.is_some(),
-        ) {
+        if radio(ui, x, y + d::PX_29, &l.t("Portion"), p.is_some()) {
             *p = Some(tablet_config::Rect {
                 x: d::PORTION_INSET,
                 y: d::PORTION_INSET,
@@ -283,47 +323,37 @@ pub(super) fn mapping(ui: &mut Ui, l: &Locale, c: &mut Config, status: &Response
             });
         }
     }
+    let y = start + third + area_height;
     let force = l.t("Force proportions");
-    text(ui, x, d::PX_471, &force, d::PX_16, t::TEXT);
-    // The help icon follows labels longer than the English one.
-    let help_x = x
-        + (crate::widgets::text_width(ui, &force, d::PX_16) + t::control_layout::LABEL_GAP
-            - d::PX_134)
-            .max(0.);
-    let label = l.t(if c.mapping.force_proportions {
-        "On"
-    } else {
-        "Off"
-    });
-    switch(ui, x, d::PX_502, &mut c.mapping.force_proportions, &label);
-    let hp = click(
+    let row = rect(x, y, d::PX_248, d::PX_30);
+    if click(ui, row, "force-proportions", &force).clicked() {
+        c.mapping.force_proportions = !c.mapping.force_proportions;
+    }
+    crate::widgets::fit_text(
         ui,
-        rect(help_x + d::PX_134, d::PX_472, d::PX_24, d::PX_24),
-        "force-help",
-        "More information",
+        row.min + egui::vec2(0., d::PX_5),
+        &force,
+        d::PX_15,
+        row.width() - d::PX_60,
+        row,
+        t::TEXT,
     );
-    hp.clone().on_hover_cursor(egui::CursorIcon::Help);
-    let help_active = hp.hovered() || hp.has_focus();
-    text(
+    draw_switch(
         ui,
-        help_x + d::PX_138,
-        d::PX_473,
-        "?",
-        d::PX_14,
-        if help_active { t::TEXT } else { t::MUTED },
+        row.right() - d::PX_52,
+        y,
+        c.mapping.force_proportions,
+        "force-proportions",
     );
-    ui.painter().circle_stroke(
-        pos2(help_x + d::PX_143, d::PX_482),
-        d::PX_9,
-        Stroke::new(
-            d::THIN_STROKE,
-            if help_active { t::ACCENT } else { t::MUTED },
-        ),
-    );
-    egui::Popup::from_toggle_button_response(&hp).open(help_active).width(t::control_layout::HELP_WIDTH).show(|ui| { ui.label(l.t("To prevent this, select \"Force proportions\" to use only a proportional area of the pen display. This may leave a portion of your pen display inactive, but ensures proportional pen movement.")); });
+    crate::widgets::help_tooltip(ui,l,pos2(row.right()+d::PX_24,row.center().y),"force-help","To prevent this, select \"Force proportions\" to use only a proportional area of the pen display. This may leave a portion of your pen display inactive, but ensures proportional pen movement.",false);
     if button(
         ui,
-        rect(w - d::PX_176, h - d::PX_60, d::PX_145, d::PX_33),
+        rect(
+            w - layout::CARD_GAP - d::PX_176,
+            start + reset,
+            d::PX_176,
+            d::PX_34,
+        ),
         &l.t("Default"),
     ) {
         let o = c.mapping.orientation;

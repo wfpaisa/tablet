@@ -23,6 +23,11 @@ fn main() -> eframe::Result {
         let id = rest.strip_prefix('=').unwrap_or(rest);
         Some(u16::from_str_radix(id.trim_start_matches("0x"), 16).ok())
     });
+    let geometry = if host || simulated.is_some() {
+        None
+    } else {
+        tablet_center::system::window_geometry()
+    };
     let mut options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_visible(!host)
@@ -30,7 +35,7 @@ fn main() -> eframe::Result {
             .with_app_id("tablet-center")
             .with_decorations(false)
             .with_transparent(true)
-            .with_inner_size(tablet_center::theme::WINDOW_SIZE)
+            .with_inner_size(geometry.map_or(tablet_center::theme::WINDOW_SIZE, |[w, h, _]| [w, h]))
             .with_min_inner_size(tablet_center::theme::WINDOW_MIN),
         renderer: eframe::Renderer::Wgpu,
         wgpu_options: wgpu_options(),
@@ -76,6 +81,9 @@ fn main() -> eframe::Result {
             } else {
                 tablet_center::App::native(&cc.egui_ctx)
             };
+            if let Some([_, _, sidebar]) = geometry {
+                app.set_sidebar_width(sidebar);
+            }
             app.attach_window(cc);
             Ok(Box::new(app))
         }),

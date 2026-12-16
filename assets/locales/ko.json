@@ -1,4 +1,7 @@
 {
+  "Adjusts the size of the panel and its buttons.": "패널과 버튼 크기를 조절합니다.",
+  "Changes the size of the shortcut labels.": "바로 가기 이름의 글자 크기를 변경합니다.",
+  "Opens the panel next to the pointer.": "포인터 옆에 패널을 엽니다.",
   "Speed and acceleration": "속도 및 가속",
   "Direction and precision": "방향 및 정밀도",
   "After release": "놓을 때",

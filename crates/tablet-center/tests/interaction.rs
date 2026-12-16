@@ -339,8 +339,8 @@ fn partial_screen_area_moves_and_resizes_with_pointer() {
     assert!(p.x > 0.13);
     assert!(p.y > 0.12);
     assert_eq!(p.w, 0.8);
-    let right = 253. + 452. * (p.x + p.w) as f32;
-    let bottom = 109. + 145. * (p.y + p.h) as f32;
+    let right = 307. + 402. * (p.x + p.w) as f32;
+    let bottom = 152. + 129. * (p.y + p.h) as f32;
     drag(
         &mut h,
         egui::pos2(right, bottom),
@@ -495,7 +495,7 @@ fn compact_pan_page_scroll_reaches_inertia_and_reset() {
         modifiers: Default::default(),
     });
     h.run_steps(20);
-    assert!(h.state().shortcuts.scroll > 350.);
+    assert!(h.state().shortcuts.scroll > 0.);
     h.get_by_label("Inertial scrolling").click();
     h.run_steps(2);
     assert!(h.state().config.pan_scroll.inertia);
@@ -523,6 +523,12 @@ fn pan_options_are_editable_and_restore_only_pan() {
     let pan = &h.state().config.pan_scroll;
     assert!(!pan.axis_lock && pan.adaptive_acceleration && pan.inertia);
     assert_ne!(pan.stabilization, 1);
+    h.get_by_label("Restore defaults · Direction and precision")
+        .click();
+    h.run_steps(2);
+    let pan = &h.state().config.pan_scroll;
+    assert!(pan.axis_lock && pan.adaptive_acceleration && pan.inertia);
+    assert_eq!(pan.stabilization, 1);
     h.get_by_label("Inertia duration").click();
     h.run_steps(2);
     h.get_by_label("Restore defaults").click();
@@ -808,4 +814,64 @@ fn touch_ring_changes_only_the_selected_mode() {
     expected[1] = RingAction::UndoRedo;
     assert_eq!(h.state().config.touch_ring, expected);
     assert_eq!(h.state().devices.ring_open, None);
+}
+
+#[test]
+fn search_jumps_to_language_in_a_short_window() {
+    let mut h = harness(600.);
+    h.state_mut().tab = 2;
+    h.run_steps(3);
+    h.get_by_label("Search settings").click();
+    h.run_steps(2);
+    h.get_by_label("Search settings").type_text("lang");
+    h.run_steps(2);
+    h.get_by_label("Language").click();
+    h.run_steps(3);
+    h.get_by_label("English").click();
+    h.run_steps(2);
+    assert!(h.state().settings.select.is_some());
+}
+
+#[test]
+fn collapsed_groups_leave_other_shortcuts_operable() {
+    let mut h = harness(720.);
+    h.state_mut().tab = 1;
+    h.state_mut().shortcuts.page = 5;
+    h.run_steps(3);
+    h.get_by_label("Radial menus").click();
+    h.run_steps(2);
+    assert!(h.query_by_label("Express menu").is_none());
+    h.get_by_label("Grid panels").click();
+    h.run_steps(2);
+    h.get_by_label("Zoom").click();
+    h.run_steps(2);
+    assert_eq!(h.state().shortcuts.page, 10);
+}
+
+#[test]
+fn dragging_sidebar_moves_content_and_keeps_the_selected_gesture() {
+    let mut h = harness(720.);
+    h.state_mut().tab = 1;
+    h.state_mut().shortcuts.page = 5;
+    h.run_steps(3);
+    let before = h.get_by_label("Speed").rect().left();
+    let from = egui::pos2(tablet_center::theme::sidebar_layout::DEFAULT_WIDTH, 300.);
+    let to = from + egui::vec2(42., 0.);
+    h.event(egui::Event::PointerMoved(from));
+    h.run_steps(1);
+    for pressed in [true, false] {
+        h.event(egui::Event::PointerButton {
+            pos: if pressed { from } else { to },
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        });
+        h.run_steps(1);
+        if pressed {
+            h.event(egui::Event::PointerMoved(to));
+            h.run_steps(2);
+        }
+    }
+    assert!(h.get_by_label("Speed").rect().left() > before + 10.);
+    assert_eq!(h.state().shortcuts.page, 5);
 }
