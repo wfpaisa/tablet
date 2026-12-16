@@ -695,8 +695,8 @@ Pendiente: después de instalar hay que reiniciar la app a mano.
 
 - Ambas opciones son independientes y están desactivadas de inicio. Se estima
   la velocidad usando hasta 90 ms de muestras. La inercia continúa tras levantar
-  la punta mientras se mantiene el botón, con cinco duraciones de 160 a 700 ms.
-- Se cancela por contacto, botón del lápiz o ExpressKey, fin del gesto, salida
+  la punta aunque se suelte el botón, con cinco duraciones de 160 a 700 ms.
+- Se cancela por contacto, nueva pulsación del lápiz o ExpressKey, salida
   de proximidad y cambio de perfil. Pruebas de integración temporal, velocidad,
   parada y cancelación. Falta validar la sensación en aplicaciones reales.
 
@@ -728,3 +728,11 @@ Pendiente: después de instalar hay que reiniciar la app a mano.
 - Eliminada la franja de 30 a 60 mm/s sin aceleración. A 50 mm/s el factor
   pasa de 1 a 1,30 con aceleración activa. Prueba de regresión con muestras
   temporizadas. No cambia la interfaz ni se modifican los ajustes del usuario.
+
+## Pan/Scroll — Inercia al soltar
+
+- Se conserva la inercia al soltar el botón y levantar la punta en ambos
+  órdenes o en un mismo informe. La rueda deja de reposicionar el puntero al
+  terminar el gesto. Pruebas con aceleración, estabilización 3 y duración 5.
+- Verificados just check y just build. Sin cambios visuales. Pendiente validar
+  la nueva compilación en la tableta física tras actualizar el servicio.

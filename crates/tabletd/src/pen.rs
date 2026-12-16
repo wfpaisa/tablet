@@ -3,7 +3,7 @@
 //!
 //! Pan/Scroll (observed on macOS Tablet Center): while the button is held the
 //! cursor stays put; touching the tip and dragging scrolls in any direction,
-//! proportional to pen travel; optional inertia ends on button release.
+//! proportional to pen travel; optional inertia continues after a flick.
 //!
 //! Pan/Scroll (Legacy), Wheel and Zoom follow the macOS driver's
 //! `CPenButton*GestureFromXY` classes: a joystick whose speed grows with the
@@ -352,7 +352,10 @@ impl PenProcessor {
         if before.is_none() {
             self.pan_anchor = (self.x, self.y);
         }
-        self.pan = Default::default();
+        // Tip and side button releases can arrive in either order.
+        let finish_flick = before == Some(Gesture::PanScroll) && after.is_none()
+            && self.config.pan_scroll.inertia && (self.tip || self.pan.gliding());
+        if !finish_flick { self.pan = Default::default(); }
         self.pan_last = None;
         self.zoom_last = None;
         self.wheel_rest = (0.0, 0.0);
@@ -380,6 +383,7 @@ impl PenProcessor {
             self.previous_mode = self.config.pen.mode;
         }
         let was_tip = self.tip;
+        let finishing_pan = self.hold_tip_until_lift || self.gesture() == Some(Gesture::PanScroll);
         let was_panning = self.panning();
         if pad_gesture != self.pad_gesture {
             self.set_pan(|s| s.pad_gesture = pad_gesture);
@@ -440,7 +444,7 @@ impl PenProcessor {
         let at = || frame.first().map_or_else(SystemTime::now, InputEvent::timestamp);
         if leaving {
             self.cancel_inertia();
-        } else if was_tip && !self.tip && self.gesture() == Some(Gesture::PanScroll) {
+        } else if was_tip && !self.tip && finishing_pan {
             self.pan.lift(at(), &self.config.pan_scroll);
         }
         match self.gesture() {
@@ -902,7 +906,10 @@ impl PenProcessor {
         // the cursor froze (repeated values are dropped by the kernel).
         if h == 0 && v == 0 { return; }
         let mut frame = std::mem::take(&mut self.wheel_buffer);
-        frame.extend([abs(Abs::ABS_X, self.pan_anchor.0), abs(Abs::ABS_Y, self.pan_anchor.1)]);
+        // Once the gesture ends, do not warp a moving pointer back on every tick.
+        if self.panning() && !self.relative_mode() {
+            frame.extend([abs(Abs::ABS_X, self.pan_anchor.0), abs(Abs::ABS_Y, self.pan_anchor.1)]);
+        }
         if h != 0 {
             frame.push(rel(Rel::REL_HWHEEL_HI_RES, h));
             if let Some(n) = notches(&mut self.notch_acc.0, h) {
@@ -1543,8 +1550,33 @@ mod tests {
     }
 
     #[test]
-    fn inertia_stops_on_touch_release_button_or_profile_change() {
-        for action in 0..4 {
+    fn flick_survives_releasing_the_gesture_with_the_tip() {
+        for order in 0..3 {
+            let mut p = proc();
+            p.config.pan_scroll = tablet_config::PanScrollSettings {
+                speed: 3, content_follows_pen: false, axis_lock: true, stabilization: 3,
+                adaptive_acceleration: true, inertia: true, inertia_duration: 5,
+            };
+            touch_with_button(&mut p);
+            p.process_frame(&pos(1000, 1100), None);
+            let lift = [key(KeyCode::BTN_TOUCH, false), abs(Abs::ABS_PRESSURE, 0)];
+            let release = key(KeyCode::BTN_STYLUS2, false);
+            match order {
+                0 => { p.process_frame(&lift, None); p.process_frame(&[release], None); }
+                1 => { p.process_frame(&[release, lift[0], lift[1]], None); }
+                _ => { p.process_frame(&[release], None); p.process_frame(&lift, None); }
+            }
+            let out = p.tick(0.008, None);
+            assert!(wheel_v(&out) < 0, "release order {order}");
+            assert!(out.mouse.iter().flatten().all(|e| e.event_type() != EventType::ABSOLUTE));
+            p.process_frame(&[key(KeyCode::BTN_TOUCH, true), abs(Abs::ABS_PRESSURE, 900)], None);
+            assert_eq!(wheel_v(&p.tick(0.008, None)), 0);
+        }
+    }
+
+    #[test]
+    fn inertia_stops_on_touch_new_button_or_profile_change() {
+        for action in 0..3 {
             let mut p = proc();
             p.config.pen.upper_button = ButtonAction::PanScroll;
             p.config.pan_scroll.inertia = true;
@@ -1555,8 +1587,7 @@ mod tests {
             assert!(wheel_v(&p.tick(0.008, None)) > 0);
             match action {
                 0 => { p.process_frame(&[key(KeyCode::BTN_TOUCH, true), abs(Abs::ABS_PRESSURE, 900)], None); }
-                1 => { p.process_frame(&[key(KeyCode::BTN_STYLUS2, false)], None); }
-                2 => { p.process_frame(&[key(KeyCode::BTN_STYLUS, true)], None); }
+                1 => { p.process_frame(&[key(KeyCode::BTN_STYLUS, true)], None); }
                 _ => p.set_config(p.config.clone()),
             }
             assert_eq!(wheel_v(&p.tick(0.008, None)), 0);
