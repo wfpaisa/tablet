@@ -683,3 +683,10 @@ Pendiente: después de instalar hay que reiniciar la app a mano.
   0,28 ms de CPU del hilo). La mediana pasó de 197 a 219 ns y el p95 de 449 a
   339 ns. Se conservaron 200 paquetes/s a 200 Hz simulados. Son mediciones
   del bucle aislado, pendientes de contrastar con hardware. Sin cambios visuales.
+
+## Pan/Scroll — Dirección y estabilización
+
+- Bloqueo de eje con transición gradual hacia diagonales. Filtrado por distancia
+  física acumulada (0 a 0,20 mm, por defecto 0,04 mm) independiente del clic.
+  Las pruebas cubren giros, diagonales, vibración y movimiento lento. Los demás
+  gestos conservan su respuesta. Controles pendientes del grupo de interfaz.

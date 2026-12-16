@@ -160,11 +160,15 @@ pub struct PanScrollSettings {
     pub speed: u8,
     /// Content moves with the pen, like grabbing the page.
     pub content_follows_pen: bool,
+    /// Suppress cross-axis drift on mostly straight drags.
+    pub axis_lock: bool,
+    /// Minimum accumulated movement, 0 (off) through 5.
+    pub stabilization: u8,
 }
 
 impl Default for PanScrollSettings {
     fn default() -> Self {
-        Self { speed: 3, content_follows_pen: true }
+        Self { speed: 3, content_follows_pen: true, axis_lock: true, stabilization: 1 }
     }
 }
 
@@ -1096,6 +1100,12 @@ mod tests {
         assert_eq!(saved.pen.mode, PenMode::Pen);
         assert_eq!(saved.pen.lower_button, ButtonAction::PenMouseToggle);
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn old_pan_settings_keep_speed_and_direction() {
+        let settings: PanScrollSettings = serde_json::from_str(r#"{"speed":4,"content_follows_pen":false}"#).unwrap();
+        assert_eq!(settings, PanScrollSettings { speed: 4, content_follows_pen: false, ..Default::default() });
     }
 
     #[test]

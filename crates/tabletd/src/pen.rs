@@ -100,6 +100,7 @@ pub struct PenProcessor {
     pan_anchor: (i32, i32),
     wheel_buffer: Vec<InputEvent>,
     mouse_buffer: Vec<Vec<InputEvent>>,
+    pan: crate::pan::Motion,
     pan_last: Option<(i32, i32)>,
     /// Pan/Zoom: last hover position while zooming in the air.
     zoom_last: Option<(i32, i32)>,
@@ -198,6 +199,7 @@ impl PenProcessor {
             pan_anchor: (0, 0),
             wheel_buffer: Vec::with_capacity(6),
             mouse_buffer: Vec::new(),
+            pan: crate::pan::Motion::default(),
             pan_last: None,
             zoom_last: None,
             wheel_rest: (0.0, 0.0),
@@ -296,7 +298,8 @@ impl PenProcessor {
         if mode == self.configured_mode { config.pen.mode = self.config.pen.mode; }
         else { self.relative_last = None; self.relative_rest = (0.0, 0.0); }
         self.configured_mode = mode;
-        if self.config.mapping.orientation != config.mapping.orientation {
+        if self.config.mapping.orientation != config.mapping.orientation || self.config.pan_scroll != config.pan_scroll {
+            self.pan = Default::default();
             self.pan_last = None;
             self.zoom_last = None;
             self.stick = None;
@@ -345,6 +348,7 @@ impl PenProcessor {
         if before.is_none() {
             self.pan_anchor = (self.x, self.y);
         }
+        self.pan = Default::default();
         self.pan_last = None;
         self.zoom_last = None;
         self.wheel_rest = (0.0, 0.0);
@@ -814,6 +818,10 @@ impl PenProcessor {
     /// Pan/Scroll and Scroll: the content moves with the pen.
     fn scroll(&mut self, gesture: Gesture, out: &mut Output) {
         let Some((lx, ly)) = self.pan_last.replace((self.x, self.y)) else {
+            if gesture == Gesture::PanScroll {
+                self.pan = Default::default();
+                self.wheel_rest = (0., 0.);
+            }
             return;
         };
         let vertical_only = gesture == Gesture::Scroll;
@@ -824,7 +832,10 @@ impl PenProcessor {
         };
         let gain = v120_per_mm(speed);
         let sign = if self.config.pan_scroll.content_follows_pen { 1.0 } else { -1.0 };
-        let (dx_mm, dy_mm) = self.delta_mm(lx, ly);
+        let delta = self.delta_mm(lx, ly);
+        let (dx_mm, dy_mm) = if gesture == Gesture::PanScroll {
+            self.pan.filter(delta, &self.config.pan_scroll)
+        } else { delta };
         let dx_mm = if vertical_only { 0.0 } else { dx_mm };
         // Wheel up (+) moves the view up, so content follows a pen moving
         // down; horizontal wheel right (+) needs the pen moving left.

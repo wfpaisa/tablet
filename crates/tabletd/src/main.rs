@@ -6,6 +6,7 @@ mod displays;
 mod mapping;
 mod mice;
 mod pad;
+mod pan;
 mod pen;
 mod shell;
 
