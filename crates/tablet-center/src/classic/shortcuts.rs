@@ -1095,7 +1095,11 @@ fn gesture(
         l,
         rect(
             cx - s::SPEED_WIDTH / 2.,
-            s::SPEED_TOP - scroll,
+            if page == 5 {
+                s::PAN_SPEED_TOP
+            } else {
+                s::SPEED_TOP
+            } - scroll,
             s::SPEED_WIDTH,
             d::PX_92,
         ),
@@ -1106,13 +1110,6 @@ fn gesture(
         ("Slow", "Fast"),
     );
     if page == 5 {
-        devices::switch(
-            ui,
-            cx - s::SPEED_WIDTH / 2.,
-            s::FOLLOW_TOP - scroll,
-            &mut c.pan_scroll.content_follows_pen,
-            &l.t("Content follows the pen"),
-        );
         pan_options(ui, l, &mut c.pan_scroll, cx - s::SPEED_WIDTH / 2., scroll);
     }
     let hint=match page {
@@ -1148,17 +1145,80 @@ fn pan_options(
     x: f32,
     scroll: f32,
 ) {
-    for (top, on, label) in [
-        (s::AXIS_TOP, &mut pan.axis_lock, "Smart axis lock"),
+    for (top, title) in [
+        (s::MOTION_TOP, "Speed and acceleration"),
+        (s::PRECISION_TOP, "Direction and precision"),
+        (s::RELEASE_TOP, "After release"),
+    ] {
+        text(ui, x, top - scroll, &l.t(title), d::PX_18, t::ACCENT);
+    }
+    let help = |ui: &mut Ui, top: f32, height: f32, key: &str| {
+        let row = rect(x, top - scroll, s::SPEED_WIDTH, height);
+        let hovered = ui.rect_contains_pointer(row) && !ui.input(|i| i.pointer.any_down());
+        crate::widgets::help_tooltip(
+            ui,
+            l,
+            pos2(
+                row.right() - d::PX_15,
+                row.top()
+                    + if height == d::PX_30 {
+                        d::PX_15
+                    } else {
+                        d::PX_10
+                    },
+            ),
+            key,
+            key,
+            hovered,
+        );
+    };
+    help(
+        ui,
+        s::PAN_SPEED_TOP,
+        d::PX_92,
+        "How far the content moves for the same pen stroke.",
+    );
+    for (top, on, label, tip) in [
         (
             s::ACCELERATION_TOP,
             &mut pan.adaptive_acceleration,
             "Adaptive acceleration",
+            "Fast strokes scroll farther. Slow strokes stay precise.",
         ),
-        (s::INERTIA_TOP, &mut pan.inertia, "Inertial scrolling"),
+        (
+            s::FOLLOW_TOP,
+            &mut pan.content_follows_pen,
+            "Content follows the pen",
+            "Move content with the pen. Turn off to reverse the direction.",
+        ),
+        (
+            s::AXIS_TOP,
+            &mut pan.axis_lock,
+            "Smart axis lock",
+            "Ignore small sideways deviations during horizontal or vertical strokes.",
+        ),
+        (
+            s::INERTIA_TOP,
+            &mut pan.inertia,
+            "Inertial scrolling",
+            "After a quick stroke, scrolling slows to a stop when you release.",
+        ),
     ] {
         devices::switch(ui, x, top - scroll, on, &l.t(label));
+        help(ui, top, d::PX_30, tip);
     }
+    help(
+        ui,
+        s::STABILIZATION_TOP,
+        d::PX_92,
+        "Higher levels smooth out more pen jitter.",
+    );
+    help(
+        ui,
+        s::DURATION_TOP,
+        d::PX_92,
+        "Controls how long scrolling continues after release. Requires inertia.",
+    );
     let track = |top| rect(x, top - scroll, s::SPEED_WIDTH, d::PX_92);
     crate::widgets::slider(
         ui,

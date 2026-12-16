@@ -736,3 +736,9 @@ Pendiente: después de instalar hay que reiniciar la app a mano.
   terminar el gesto. Pruebas con aceleración, estabilización 3 y duración 5.
 - Verificados just check y just build. Sin cambios visuales. Pendiente validar
   la nueva compilación en la tableta física tras actualizar el servicio.
+
+## Fase 3 — Ayudas de Pan/Scroll
+
+- Siete ajustes con ayuda al pasar el puntero y botón «?» para fijarla, en los 14 idiomas.
+- La instrucción del gesto precede a los tres grupos nuevos de velocidad, dirección y comportamiento al soltar. Son diferencias intencionales respecto a la referencia.
+- Pasaron just fix, just check y just screens. Revisada la comparación alta de Pan/Scroll. Pendiente comprobar las ayudas con lápiz físico.

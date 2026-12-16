@@ -480,54 +480,7 @@ pub fn slider(
             r.left() + width + layout::HELP_GAP,
             r.top() + layout::HELP_CENTER_Y,
         );
-        let help_response = click(
-            ui,
-            Rect::from_center_size(center, vec2(layout::HELP_TARGET, layout::HELP_TARGET)),
-            (label, "help"),
-            &locale.t("More information"),
-        );
-        help_response
-            .clone()
-            .on_hover_cursor(egui::CursorIcon::Help);
-        let pinned_id = help_response.id.with("help-pinned");
-        let mut pinned = ui
-            .ctx()
-            .data(|d| d.get_temp::<bool>(pinned_id))
-            .unwrap_or(false);
-        if help_response.clicked() {
-            pinned = !pinned;
-        } else if ui.input(|i| i.key_pressed(egui::Key::Escape) || i.pointer.any_pressed()) {
-            pinned = false;
-        }
-        ui.ctx().data_mut(|d| d.insert_temp(pinned_id, pinned));
-        let active = help_response.hovered() || focus_visible(ui, &help_response) || pinned;
-        help_mark(ui, center, active);
-        let help_text = locale.t(help);
-
-        let opacity = ui.ctx().animate_bool_with_time(
-            help_response.id.with("help-opacity"),
-            active,
-            t::interaction::FAST_SWITCH_TIME,
-        );
-        egui::Popup::from_toggle_button_response(&help_response)
-            .open(active || opacity > 0.)
-            .gap(t::SPACE_8 - t::SPACE_4 * (1. - opacity))
-            .width(layout::HELP_WIDTH)
-            .frame(
-                egui::Frame::new()
-                    .fill(t::RAISED.gamma_multiply(opacity))
-                    .stroke(Stroke::new(t::BORDER, t::LINE.gamma_multiply(opacity)))
-                    .corner_radius(t::RADIUS)
-                    .inner_margin(12),
-            )
-            .show(|ui| {
-                ui.set_opacity(opacity);
-                ui.label(
-                    egui::RichText::new(help_text)
-                        .font(t::font(layout::THUMB_INSET))
-                        .color(t::TEXT),
-                );
-            });
+        help_tooltip(ui, locale, center, label, help, false);
     }
     let plain_offset = if help.is_empty() { t::SPACE_6 } else { 0. };
     let track = rect(
@@ -692,4 +645,64 @@ pub fn drag_points(ui: &Ui, response: &egui::Response) -> Vec<egui::Pos2> {
 pub fn round_segment(painter: &egui::Painter, a: egui::Pos2, b: egui::Pos2, stroke: Stroke) {
     painter.line_segment([a, b], stroke);
     painter.circle_filled(b, stroke.width / 2., stroke.color);
+}
+
+/// Shared hover and click-to-pin help.
+pub fn help_tooltip(
+    ui: &mut Ui,
+    locale: &Locale,
+    center: egui::Pos2,
+    label: &str,
+    help: &str,
+    row_hovered: bool,
+) {
+    let help_response = click(
+        ui,
+        Rect::from_center_size(center, vec2(layout::HELP_TARGET, layout::HELP_TARGET)),
+        (label, "help"),
+        &locale.t("More information"),
+    );
+    help_response
+        .clone()
+        .on_hover_cursor(egui::CursorIcon::Help);
+    let pinned_id = help_response.id.with("help-pinned");
+    let mut pinned = ui
+        .ctx()
+        .data(|d| d.get_temp::<bool>(pinned_id))
+        .unwrap_or(false);
+    if help_response.clicked() {
+        pinned = !pinned;
+    } else if ui.input(|i| i.key_pressed(egui::Key::Escape) || i.pointer.any_pressed()) {
+        pinned = false;
+    }
+    ui.ctx().data_mut(|d| d.insert_temp(pinned_id, pinned));
+    let active =
+        row_hovered || help_response.hovered() || focus_visible(ui, &help_response) || pinned;
+    help_mark(ui, center, active);
+    let help_text = locale.t(help);
+
+    let opacity = ui.ctx().animate_bool_with_time(
+        help_response.id.with("help-opacity"),
+        active,
+        t::interaction::FAST_SWITCH_TIME,
+    );
+    egui::Popup::from_toggle_button_response(&help_response)
+        .open(active || opacity > 0.)
+        .gap(t::SPACE_8 - t::SPACE_4 * (1. - opacity))
+        .width(layout::HELP_WIDTH)
+        .frame(
+            egui::Frame::new()
+                .fill(t::RAISED.gamma_multiply(opacity))
+                .stroke(Stroke::new(t::BORDER, t::LINE.gamma_multiply(opacity)))
+                .corner_radius(t::RADIUS)
+                .inner_margin(12),
+        )
+        .show(|ui| {
+            ui.set_opacity(opacity);
+            ui.label(
+                egui::RichText::new(help_text)
+                    .font(t::font(layout::THUMB_INSET))
+                    .color(t::TEXT),
+            );
+        });
 }
