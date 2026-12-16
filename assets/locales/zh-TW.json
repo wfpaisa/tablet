@@ -1,4 +1,10 @@
 {
+  "Smart axis lock": "智慧軸向鎖定",
+  "Adaptive acceleration": "自適應加速",
+  "Scroll stabilization": "捲動防抖",
+  "Inertial scrolling": "慣性捲動",
+  "Inertia duration": "慣性持續時間",
+  "Strong": "強",
   "Click stabilization": "點擊防抖",
   "Ignore small movements until you drag beyond this distance. Turn off for drawing.": "忽略此距離內的微小移動。繪圖時請關閉。",
   "Actions": "動作",

@@ -725,6 +725,13 @@ pub mod shortcuts_layout {
     pub const SPEED_TOP: f32 = 499.;
     pub const SPEED_WIDTH: f32 = 420.;
     pub const FOLLOW_TOP: f32 = 619.;
+    pub const AXIS_TOP: f32 = 755.;
+    pub const ACCELERATION_TOP: f32 = 807.;
+    pub const STABILIZATION_TOP: f32 = 866.;
+    pub const INERTIA_TOP: f32 = 980.;
+    pub const DURATION_TOP: f32 = 1039.;
+    pub const PAN_RESET_TOP: f32 = 1150.;
+    pub const PAN_BOTTOM: f32 = 1216.;
     pub const HINT_TOP: f32 = 673.;
     pub const HINT_PLAIN_TOP: f32 = 614.;
     pub const LINE_HEIGHT: f32 = 21.75;

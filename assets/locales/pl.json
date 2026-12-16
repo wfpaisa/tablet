@@ -1,4 +1,10 @@
 {
+  "Smart axis lock": "Inteligentna blokada osi",
+  "Adaptive acceleration": "Przyspieszenie adaptacyjne",
+  "Scroll stabilization": "Stabilizacja przewijania",
+  "Inertial scrolling": "Przewijanie bezwładnościowe",
+  "Inertia duration": "Czas bezwładności",
+  "Strong": "Silna",
   "Click stabilization": "Stabilizacja kliknięcia",
   "Ignore small movements until you drag beyond this distance. Turn off for drawing.": "Ignoruje drobne ruchy do tej odległości. Wyłącz podczas rysowania.",
   "Actions": "Akcje",

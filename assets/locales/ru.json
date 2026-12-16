@@ -1,4 +1,10 @@
 {
+  "Smart axis lock": "Умная фиксация оси",
+  "Adaptive acceleration": "Адаптивное ускорение",
+  "Scroll stabilization": "Стабилизация прокрутки",
+  "Inertial scrolling": "Инерционная прокрутка",
+  "Inertia duration": "Длительность инерции",
+  "Strong": "Сильная",
   "Click stabilization": "Стабилизация нажатия",
   "Ignore small movements until you drag beyond this distance. Turn off for drawing.": "Игнорирует движения в пределах этого расстояния. Отключите для рисования.",
   "Actions": "Действия",

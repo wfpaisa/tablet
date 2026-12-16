@@ -1,4 +1,10 @@
 {
+  "Smart axis lock": "スマート軸ロック",
+  "Adaptive acceleration": "自動加速",
+  "Scroll stabilization": "スクロールの安定化",
+  "Inertial scrolling": "慣性スクロール",
+  "Inertia duration": "慣性の持続時間",
+  "Strong": "強い",
   "Click stabilization": "クリックの安定化",
   "Ignore small movements until you drag beyond this distance. Turn off for drawing.": "この距離までの小さな動きを無視します。描画時はオフにしてください。",
   "Actions": "アクション",

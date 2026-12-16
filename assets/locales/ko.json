@@ -1,4 +1,10 @@
 {
+  "Smart axis lock": "스마트 축 잠금",
+  "Adaptive acceleration": "적응형 가속",
+  "Scroll stabilization": "스크롤 안정화",
+  "Inertial scrolling": "관성 스크롤",
+  "Inertia duration": "관성 지속 시간",
+  "Strong": "강함",
   "Click stabilization": "클릭 안정화",
   "Ignore small movements until you drag beyond this distance. Turn off for drawing.": "이 거리 이내의 작은 움직임을 무시합니다. 그림을 그릴 때는 끄세요.",
   "Actions": "동작",

@@ -1,4 +1,10 @@
 {
+  "Smart axis lock": "Akıllı eksen kilidi",
+  "Adaptive acceleration": "Uyarlanabilir hızlanma",
+  "Scroll stabilization": "Kaydırma sabitleme",
+  "Inertial scrolling": "Ataletli kaydırma",
+  "Inertia duration": "Atalet süresi",
+  "Strong": "Güçlü",
   "Click stabilization": "Tıklama sabitleme",
   "Ignore small movements until you drag beyond this distance. Turn off for drawing.": "Bu mesafeye kadar küçük hareketleri yok sayar. Çizim için kapatın.",
   "Actions": "Eylemler",

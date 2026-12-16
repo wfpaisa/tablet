@@ -1,4 +1,10 @@
 {
+  "Smart axis lock": "Verrouillage intelligent de l’axe",
+  "Adaptive acceleration": "Accélération adaptative",
+  "Scroll stabilization": "Stabilisation du défilement",
+  "Inertial scrolling": "Défilement inertiel",
+  "Inertia duration": "Durée de l’inertie",
+  "Strong": "Forte",
   "Click stabilization": "Stabilisation du clic",
   "Ignore small movements until you drag beyond this distance. Turn off for drawing.": "Ignore les petits mouvements jusqu’à cette distance. À désactiver pour dessiner.",
   "Actions": "Actions",

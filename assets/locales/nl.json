@@ -1,4 +1,10 @@
 {
+  "Smart axis lock": "Slimme asvergrendeling",
+  "Adaptive acceleration": "Adaptieve versnelling",
+  "Scroll stabilization": "Scrollstabilisatie",
+  "Inertial scrolling": "Scrollen met traagheid",
+  "Inertia duration": "Duur van het uitrollen",
+  "Strong": "Sterk",
   "Click stabilization": "Klikstabilisatie",
   "Ignore small movements until you drag beyond this distance. Turn off for drawing.": "Negeert kleine bewegingen tot deze afstand. Schakel uit om te tekenen.",
   "Actions": "Acties",

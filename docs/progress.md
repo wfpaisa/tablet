@@ -699,3 +699,11 @@ Pendiente: después de instalar hay que reiniciar la app a mano.
 - Se cancela por contacto, botón del lápiz o ExpressKey, fin del gesto, salida
   de proximidad y cambio de perfil. Pruebas de integración temporal, velocidad,
   parada y cancelación. Falta validar la sensación en aplicaciones reales.
+
+## Pan/Scroll — Controles
+
+- Controles traducidos en los 14 idiomas. El deslizador de duración se activa
+  con la inercia. Restaurar valores afecta únicamente a Pan/Scroll.
+- Revisadas las capturas a 720 y 1600 puntos. Los nuevos ajustes prolongan la
+  página bajo la ayuda original y se alcanzan desplazándose en la vista compacta.
+  Se conserva la navegación lateral nativa. Pruebas de interacción en ambos tamaños.

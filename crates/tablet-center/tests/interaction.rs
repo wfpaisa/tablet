@@ -482,6 +482,56 @@ fn all_gesture_sliders_and_follow_toggle_update_their_own_settings() {
 }
 
 #[test]
+fn compact_pan_page_scroll_reaches_inertia_and_reset() {
+    let mut h = harness(720.);
+    h.state_mut().tab = 1;
+    h.state_mut().shortcuts.page = 5;
+    h.run_steps(3);
+    h.event(egui::Event::PointerMoved(egui::pos2(650., 600.)));
+    h.event(egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        phase: egui::TouchPhase::Move,
+        delta: egui::vec2(0., -750.),
+        modifiers: Default::default(),
+    });
+    h.run_steps(20);
+    assert!(h.state().shortcuts.scroll > 350.);
+    h.get_by_label("Inertial scrolling").click();
+    h.run_steps(2);
+    assert!(h.state().config.pan_scroll.inertia);
+    h.get_by_label("Restore defaults").click();
+    h.run_steps(2);
+    assert!(!h.state().config.pan_scroll.inertia);
+}
+
+#[test]
+fn pan_options_are_editable_and_restore_only_pan() {
+    let mut h = harness(1600.);
+    h.state_mut().tab = 1;
+    h.state_mut().shortcuts.page = 5;
+    h.state_mut().config.gestures.scroll_speed = 5;
+    h.run_steps(3);
+    for name in [
+        "Smart axis lock",
+        "Adaptive acceleration",
+        "Inertial scrolling",
+        "Scroll stabilization",
+    ] {
+        h.get_by_label(name).click();
+        h.run_steps(2);
+    }
+    let pan = &h.state().config.pan_scroll;
+    assert!(!pan.axis_lock && pan.adaptive_acceleration && pan.inertia);
+    assert_ne!(pan.stabilization, 1);
+    h.get_by_label("Inertia duration").click();
+    h.run_steps(2);
+    h.get_by_label("Restore defaults").click();
+    h.run_steps(2);
+    assert_eq!(h.state().config.pan_scroll, Default::default());
+    assert_eq!(h.state().config.gestures.scroll_speed, 5);
+}
+
+#[test]
 fn shortcut_actions_escape_closes_and_size_keyboard_changes_preview() {
     let mut h = harness(720.);
     h.state_mut().tab = 1;

@@ -932,8 +932,14 @@ pub fn show(ui: &mut Ui, l: &Locale, c: &mut Config, state: &mut State) {
             };
         }
     } else {
+        let bottom = if state.page == 5 {
+            s::PAN_BOTTOM
+        } else {
+            d::PX_738
+        };
+        let max_scroll = (bottom - bounds.bottom()).max(0.);
+        state.scroll = state.scroll.min(max_scroll);
         gesture(ui_content, l, c, state.page, left, width, state.scroll);
-        let max_scroll = (d::PX_738 - bounds.bottom()).max(0.);
         if crate::widgets::contains_pointer(ui_content, clip) {
             state.scroll =
                 (state.scroll - crate::widgets::page_wheel(ui_content)).clamp(0., max_scroll);
@@ -1107,6 +1113,7 @@ fn gesture(
             &mut c.pan_scroll.content_follows_pen,
             &l.t("Content follows the pen"),
         );
+        pan_options(ui, l, &mut c.pan_scroll, cx - s::SPEED_WIDTH / 2., scroll);
     }
     let hint=match page {
         5=>"Hold the button, touch the tablet and drag: the content moves with the pen.",
@@ -1132,4 +1139,56 @@ fn gesture(
         d::PX_15,
         t::MUTED,
     );
+}
+
+fn pan_options(
+    ui: &mut Ui,
+    l: &Locale,
+    pan: &mut tablet_config::PanScrollSettings,
+    x: f32,
+    scroll: f32,
+) {
+    for (top, on, label) in [
+        (s::AXIS_TOP, &mut pan.axis_lock, "Smart axis lock"),
+        (
+            s::ACCELERATION_TOP,
+            &mut pan.adaptive_acceleration,
+            "Adaptive acceleration",
+        ),
+        (s::INERTIA_TOP, &mut pan.inertia, "Inertial scrolling"),
+    ] {
+        devices::switch(ui, x, top - scroll, on, &l.t(label));
+    }
+    let track = |top| rect(x, top - scroll, s::SPEED_WIDTH, d::PX_92);
+    crate::widgets::slider(
+        ui,
+        l,
+        track(s::STABILIZATION_TOP),
+        "Scroll stabilization",
+        "",
+        &mut pan.stabilization,
+        0..=5,
+        ("Off", "Strong"),
+    );
+    ui.add_enabled_ui(pan.inertia, |ui| {
+        crate::widgets::slider(
+            ui,
+            l,
+            track(s::DURATION_TOP),
+            "Inertia duration",
+            "",
+            &mut pan.inertia_duration,
+            1..=5,
+            ("Short", "Long"),
+        );
+    });
+    let reset = rect(
+        x + s::SPEED_WIDTH - d::PX_176,
+        s::PAN_RESET_TOP - scroll,
+        d::PX_176,
+        d::PX_34,
+    );
+    if devices::button(ui, reset, &l.t("Default")) {
+        *pan = Default::default();
+    }
 }
