@@ -77,12 +77,12 @@ export class ModeOsd {
         const [fromText, fromGlyph] = MODES.get(from);
         const [toText, toGlyph] = MODES.get(to);
         const area = new St.DrawingArea({width: t.width, height: t.height, reactive: false});
-        let pop = 1;
+        let sourceScale = 1, targetScale = 1, switched = false;
         area.connect('repaint', () => {
             const cr = area.get_context();
             try {
-                paintRadialButton(cr, left, y, t.buttonRadius, 1, false);
-                paintRadialButton(cr, right, y, t.buttonRadius * pop, pop, true);
+                paintRadialButton(cr, left, y, t.buttonRadius * sourceScale, sourceScale, !switched);
+                paintRadialButton(cr, right, y, t.buttonRadius * targetScale, targetScale, switched);
             } finally {
                 cr.$dispose();
             }
@@ -90,10 +90,11 @@ export class ModeOsd {
         card.add_child(area);
 
         const previous = icon(this._path, fromGlyph, ring.activeIcon);
-        previous.opacity = t.previousOpacity;
+        previous.set_pivot_point(0.5, 0.5);
         centerIcon(previous, left, y, ring.activeIcon);
         const next = icon(this._path, toGlyph, ring.activeIcon);
         centerIcon(next, right, y, ring.activeIcon);
+        next.opacity = t.previousOpacity;
         next.set_pivot_point(0.5, 0.5);
         const arrow = icon(this._path, 'mode-arrow', t.arrowSize);
         centerIcon(arrow, mid - t.arrowTravel, y, t.arrowSize);
@@ -112,7 +113,7 @@ export class ModeOsd {
         card.add_child(caption);
 
         Main.layoutManager.uiGroup.add_child(card);
-        const fadeAt = t.showMs + t.holdMs;
+        const fadeAt = t.showMs + t.popMs + t.holdMs;
         const timeline = new Clutter.Timeline({actor: card, duration: fadeAt + t.hideMs});
         const frame = timeline.connect('new-frame', (_timeline, elapsed) => {
             const opening = Math.min(1, elapsed / t.showMs);
@@ -121,12 +122,19 @@ export class ModeOsd {
             const zoom = t.startScale + (1 - t.startScale) * eased;
             card.opacity = Math.round(ring.maxOpacity * eased * (1 - closing ** 2));
             card.set_scale(zoom, zoom);
-            arrow.translation_x = t.arrowTravel * eased;
-            const progress = Math.max(0, Math.min(1, (elapsed - t.showMs) / t.popMs));
-            const scale = 1 + t.popScale * Math.sin(Math.PI * progress);
-            if (scale !== pop) {
-                pop = scale;
-                next.set_scale(pop, pop);
+            const phase = Math.max(0, Math.min(1, (elapsed - t.showMs) / t.popMs));
+            const progress = phase * phase * (3 - 2 * phase);
+            const pulse = t.popScale * Math.sin(2 * Math.PI * phase);
+            arrow.translation_x = t.arrowTravel * progress;
+            const delta = Math.round((ring.maxOpacity - t.previousOpacity) * progress);
+            previous.opacity = ring.maxOpacity - delta;
+            next.opacity = t.previousOpacity + delta;
+            if (phase > 0 && (phase < 1 || !switched || targetScale !== 1)) {
+                switched = progress >= 0.5;
+                sourceScale = 1 + Math.max(0, pulse);
+                targetScale = 1 - Math.min(0, pulse);
+                previous.set_scale(sourceScale, sourceScale);
+                next.set_scale(targetScale, targetScale);
                 area.queue_repaint();
             }
         });

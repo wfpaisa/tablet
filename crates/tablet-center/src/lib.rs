@@ -256,6 +256,9 @@ impl App {
             return;
         }
         if let Some(worker) = &self.worker {
+            while let Ok(disk) = worker.modes.try_recv() {
+                daemon::merge_modes(&mut self.config, None, &disk);
+            }
             while let Ok(update) = worker.updates.try_recv() {
                 match update {
                     Ok(status) => {
@@ -340,9 +343,12 @@ impl App {
         if self.config != previous || self.shell_language != self.settings.language {
             if let Some(worker) = &self.worker {
                 let menus = system::shell_menus(&self.config, &self.locale);
-                let _ = worker
-                    .save
-                    .send((self.config.clone(), menus, system::config_epoch()));
+                let _ = worker.save.send((
+                    self.config.clone(),
+                    menus,
+                    system::config_epoch(),
+                    previous,
+                ));
             }
         }
         self.shell_language = self.settings.language.clone();

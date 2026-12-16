@@ -653,3 +653,22 @@ Pendiente: después de instalar hay que reiniciar la app a mano.
   Se conserva la disposición nativa existente con los controles a la izquierda.
 - Verificado con eventos simulados, perfiles y capturas. Queda probar la
   sensibilidad con una tableta física y el daemon actualizado.
+
+## Fase 1 — Cambio lápiz/mouse y prueba de presión
+
+- «Cambiar lápiz/mouse» conserva el modo del perfil activo entre reinicios.
+  El daemon guarda el cambio en un hilo aparte. La app sincroniza los modos
+  sin sobrescribirlos al editar otro ajuste. Ambos procesos comparten un
+  bloqueo de archivo durante la actualización atómica de la configuración.
+- El aviso de GNOME y el nativo duran tres segundos. Primero se resalta el modo
+  de origen y después el de destino. La flecha nativa usa el SVG porque la
+  fuente embebida mostraba un cuadrado.
+- En Wayland se conserva la presión de cada muestra del lápiz. El área de prueba
+  dibuja puntos y trazos con grosor e intensidad variables, y espera seis
+  segundos tras soltar antes de borrar. Sin presión se usa el valor del daemon
+  o un valor medio para un ratón convencional.
+- Capturas nuevas en target/screens: pen-pressure.png y overlay-mode-osd-start.png.
+  La página vacía conserva la disposición nativa anterior. Las diferencias
+  intencionales se ven al dibujar y durante la transición.
+- Pendiente validar en una sesión GNOME real con la extensión y el daemon
+  actualizados y probar la respuesta con una tableta física.

@@ -34,6 +34,7 @@ enum PenEvent {
     Button(egui::PointerButton, bool),
     /// Tip pressure, 0 to 1.
     Pressure(f32),
+    Frame,
     Gone,
 }
 
@@ -76,6 +77,12 @@ fn pen_pressure_id() -> egui::Id {
 /// Tip pressure (0 to 1) while a tablet-v2 pen is over the window.
 pub fn pressure(ctx: &egui::Context) -> Option<f32> {
     ctx.data(|d| d.get_temp::<f32>(pen_pressure_id()))
+}
+
+/// Positions and pressures paired at Wayland tablet frame boundaries.
+pub fn samples(ctx: &egui::Context) -> Vec<(egui::Pos2, f32)> {
+    ctx.data(|d| d.get_temp(egui::Id::new("pen-samples")))
+        .unwrap_or_default()
 }
 
 /// Starts a window move or resize from the pen when it is the active pointer.
@@ -189,7 +196,12 @@ impl TabletInput {
             return;
         };
         let zoom = ctx.zoom_factor();
-        for event in events.drain(..) {
+        let mut samples = Vec::new();
+        let ready = events
+            .iter()
+            .rposition(|e| matches!(e, PenEvent::Frame | PenEvent::Gone))
+            .map_or(0, |i| i + 1);
+        for event in events.drain(..ready) {
             raw.events.push(match event {
                 PenEvent::Move(p) => {
                     self.pos = egui::pos2(p.x / zoom, p.y / zoom);
@@ -206,6 +218,14 @@ impl TabletInput {
                         modifiers: ctx.input(|i| i.modifiers),
                     }
                 }
+                PenEvent::Frame => {
+                    if ctx.data(|d| d.get_temp::<bool>(pen_down_id()).unwrap_or(false)) {
+                        if let Some(force) = pressure(ctx) {
+                            samples.push((self.pos, force));
+                        }
+                    }
+                    continue;
+                }
                 PenEvent::Pressure(p) => {
                     ctx.data_mut(|d| d.insert_temp(pen_pressure_id(), p));
                     continue;
@@ -219,6 +239,7 @@ impl TabletInput {
                 }
             });
         }
+        ctx.data_mut(|d| d.insert_temp(egui::Id::new("pen-samples"), samples));
     }
 }
 
@@ -268,6 +289,7 @@ impl Dispatch<ZwpTabletToolV2, ()> for State {
                 }
             }
             _ if !state.is_inside(tool) => {}
+            Event::Frame { .. } => state.push(PenEvent::Frame),
             Event::Motion { x, y } => {
                 state.push(PenEvent::Move(egui::pos2(x as f32, y as f32)));
             }

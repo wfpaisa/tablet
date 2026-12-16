@@ -238,6 +238,8 @@ impl PenProcessor {
         changed
     }
 
+    pub fn remember_mode(&mut self) { self.configured_mode = self.config.pen.mode; }
+
     pub fn mode(&self) -> PenMode { self.config.pen.mode }
 
     pub fn relative_mode(&self) -> bool { self.config.pen.mode == PenMode::Relative }

@@ -7,7 +7,7 @@ use crate::{
     theme as t,
     widgets::{self, card, click, heading, rect, text},
 };
-use egui::{pos2, Align2, Stroke, Ui};
+use egui::{pos2, Align2, Ui};
 use tablet_config::{PenMode, PenSettings};
 pub const MOUSE_MODE_HINT: &str = "One cursor that changes over text and borders, like the mouse. The tip clicks; drawing apps get no pressure.";
 pub const MODE_HINT:&str="The pen point is the cursor: each spot on the tablet is a spot on the screen. Drawing apps get pressure and tilt.";
@@ -22,6 +22,34 @@ pub struct State {
     /// Extra height of the pen mode card when its hint wraps longer.
     pub mode_extra: f32,
 }
+impl State {
+    pub fn add_sample(&mut self, point: egui::Pos2, force: f32) {
+        let Some(stroke) = self.strokes.last_mut() else {
+            return;
+        };
+        let force = force.clamp(0., 1.);
+        if let Some((last, peak)) = stroke.last_mut() {
+            if *last == point {
+                *peak = peak.max(force);
+                return;
+            }
+        }
+        let smoothed = stroke.last().map_or(force, |(_, prev)| {
+            prev + (force - prev) * layout::PRESSURE_SMOOTHING
+        });
+        stroke.push((point, smoothed));
+        self.last_draw = Some(std::time::Instant::now());
+    }
+}
+
+fn brush(force: f32) -> (f32, egui::Color32) {
+    let width = layout::STROKE_MIN + force * layout::STROKE_RANGE;
+    (
+        width / 2.,
+        layout::LIGHT_INK.lerp_to_gamma(t::STROKE, force),
+    )
+}
+
 pub fn show(
     ui: &mut Ui,
     locale: &Locale,
@@ -31,7 +59,7 @@ pub fn show(
     product: u16,
 ) -> bool {
     // The compositor's pressure arrives with the pen motion; the daemon's lags it.
-    let pen_pressure = crate::tablet_input::pressure(ui.ctx());
+    let pen_pressure = crate::tablet_input::pressure(ui.ctx()).filter(|p| *p > 0.);
     let pressure = pen_pressure.unwrap_or(live.pressure.clamp(0., 1.) as f32);
     let bounds = crate::widgets::view(ui);
     let w = bounds.width();
@@ -182,49 +210,62 @@ pub fn show(
     if response.drag_started() {
         state.strokes.push(Vec::new());
     }
-    for p in widgets::drag_points(ui, &response) {
-        if let Some(stroke) = state.strokes.last_mut() {
-            // Like canvas pointermove: a still pen pressing harder adds no blob.
-            let p = p - canvas.min.to_vec2();
-            if stroke.last().is_some_and(|(last, _)| *last == p) {
-                continue;
-            }
-            // Half width only for a mouse; a pen starts at its real pressure.
-            let force = match pen_pressure {
-                Some(p) => p,
-                None if pressure > 0. => pressure,
-                None => 0.5,
+    if response.dragged() || response.drag_stopped() {
+        let samples = crate::tablet_input::samples(ui.ctx());
+        if samples.is_empty() {
+            let force = if pressure > 0. || live.tip_down {
+                pressure
+            } else {
+                0.5
             };
-            let target = layout::STROKE_MIN + force * layout::STROKE_RANGE;
-            let width = stroke
-                .last()
-                .map(|(_, width)| width + (target - width) * layout::PRESSURE_SMOOTHING)
-                .unwrap_or(target);
-            stroke.push((p, width));
-            state.last_draw = Some(std::time::Instant::now());
+            for point in widgets::drag_points(ui, &response) {
+                state.add_sample(point - canvas.min.to_vec2(), force);
+            }
+        } else {
+            let transform = ui
+                .ctx()
+                .layer_transform_from_global(ui.layer_id())
+                .unwrap_or_default();
+            for (point, force) in samples {
+                state.add_sample(transform * point - canvas.min.to_vec2(), force);
+            }
         }
     }
-    if state
-        .last_draw
-        .is_some_and(|at| at.elapsed() > std::time::Duration::from_secs(2))
-        && !response.dragged()
-    {
-        state.strokes.clear();
-        state.last_draw = None;
+    if response.drag_stopped() {
+        state.last_draw = Some(std::time::Instant::now());
     }
-    if state.last_draw.is_some() {
-        ui.ctx()
-            .request_repaint_after(std::time::Duration::from_secs(2));
+    if let Some(at) = state.last_draw {
+        if !response.dragged() && at.elapsed() >= layout::INK_LIFETIME {
+            state.strokes.clear();
+            state.last_draw = None;
+        } else if !response.dragged() {
+            ui.ctx()
+                .request_repaint_after(layout::INK_LIFETIME.saturating_sub(at.elapsed()));
+        }
     }
-    let painter = ui.painter().with_clip_rect(canvas);
+    let painter = ui
+        .painter()
+        .with_clip_rect(canvas.intersect(ui.clip_rect()));
     for stroke in &state.strokes {
-        for pair in stroke.windows(2) {
-            widgets::round_segment(
-                &painter,
-                canvas.min + pair[0].0.to_vec2(),
-                canvas.min + pair[1].0.to_vec2(),
-                Stroke::new(pair[1].1, t::STROKE),
-            );
+        let mut previous: Option<(egui::Pos2, f32)> = None;
+        for &(point, force) in stroke {
+            let at = canvas.min + point.to_vec2();
+            let (radius, color) = brush(force);
+            if let Some((start, old_radius)) = previous {
+                let normal = (at - start).normalized().rot90();
+                painter.add(egui::Shape::convex_polygon(
+                    vec![
+                        start + normal * old_radius,
+                        at + normal * radius,
+                        at - normal * radius,
+                        start - normal * old_radius,
+                    ],
+                    color,
+                    egui::Stroke::NONE,
+                ));
+            }
+            painter.circle_filled(at, radius, color);
+            previous = Some((at, radius));
         }
     }
     ui.painter().rect_filled(
@@ -431,4 +472,21 @@ pub fn panel_progress(ctx: &egui::Context, open: bool) -> f32 {
         open,
         t::interaction::PANEL_SLIDE_TIME,
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn pressure_changes_ink_and_stationary_taps_leave_a_dot() {
+        let mut state = State::default();
+        state.strokes.push(Vec::new());
+        state.add_sample(pos2(2., 3.), 0.1);
+        state.add_sample(pos2(2., 3.), 0.3);
+        state.add_sample(pos2(8., 4.), 1.);
+        assert_eq!(state.strokes[0].len(), 2);
+        let light = brush(state.strokes[0][0].1);
+        let firm = brush(state.strokes[0][1].1);
+        assert!(firm.0 > light.0 && firm.1.r() > light.1.r());
+    }
 }

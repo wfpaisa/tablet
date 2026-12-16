@@ -344,7 +344,9 @@ pub mod pen_layout {
     pub const CANVAS_TOP: f32 = 45.0;
     pub const CARD_INNER_WIDTH: f32 = 282.0;
     pub const STROKE_MIN: f32 = 1.5;
-    pub const STROKE_RANGE: f32 = 26.5;
+    pub const STROKE_RANGE: f32 = 32.;
+    pub const LIGHT_INK: egui::Color32 = egui::Color32::from_gray(108);
+    pub const INK_LIFETIME: std::time::Duration = std::time::Duration::from_secs(6);
     pub const PRESSURE_SMOOTHING: f32 = 0.6;
     pub const CARD_GAP: f32 = 28.0;
     const SLIDER_STEP: f32 = THIRD_SLIDER_TOP - SECOND_SLIDER_TOP;
@@ -800,11 +802,11 @@ pub mod mode_osd {
     pub const ARROW_TRAVEL: f32 = 12.;
     pub const LABEL_CENTER_Y: f32 = 121.;
     pub const FONT: f32 = 15.;
-    pub const SHOW_TIME: f32 = 0.16;
-    pub const POP_TIME: f32 = 0.16;
-    pub const HOLD_TIME: f32 = 1.2;
-    pub const HIDE_TIME: f32 = 0.2;
-    pub const FADE_AT: f32 = SHOW_TIME + HOLD_TIME;
+    pub const SHOW_TIME: f32 = 0.25;
+    pub const POP_TIME: f32 = 0.8;
+    pub const HOLD_TIME: f32 = 1.65;
+    pub const HIDE_TIME: f32 = 0.3;
+    pub const FADE_AT: f32 = SHOW_TIME + POP_TIME + HOLD_TIME;
     pub const LIFETIME: f32 = FADE_AT + HIDE_TIME;
     pub const START_SCALE: f32 = super::interaction::OVERLAY_SCALE_START;
     pub const POP_SCALE: f32 = 0.08;

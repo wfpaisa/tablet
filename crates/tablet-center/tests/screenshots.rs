@@ -71,6 +71,23 @@ fn devices_screenshots() {
                 .unwrap()
                 .save(out.join(format!("{name}.png")))
                 .unwrap();
+            if suffix == "pen" && height == 720. {
+                let pen = &mut h.state_mut().pen;
+                pen.strokes.push(Vec::new());
+                for i in 0..=240 {
+                    let u = i as f32 / 240.;
+                    let phase = u * std::f32::consts::TAU;
+                    pen.add_sample(
+                        egui::pos2(20. + i as f32, 44. + 22. * phase.sin()),
+                        (1. - phase.cos()) / 2.,
+                    );
+                }
+                h.run_steps(2);
+                h.render()
+                    .unwrap()
+                    .save(out.join("pen-pressure.png"))
+                    .unwrap();
+            }
             let reference =
                 image::open(out.join("../../docs/reference").join(format!("{name}.png")))
                     .unwrap()
@@ -357,31 +374,34 @@ fn overlay_screenshots() {
     let modes =
         tablet_center::overlay::ModeOsd::parse(r#"{"name":"mode_osd","from":"pen","to":"mouse"}"#)
             .unwrap();
-    let mut installed = false;
-    let mut h = Harness::builder()
-        .with_size(egui::vec2(1100., 720.))
-        .wgpu()
-        .build_ui(move |ui| {
-            paint_test_backdrop(ui);
-            if !installed {
-                tablet_center::assets::install(ui.ctx());
-                installed = true;
-                ui.ctx().request_repaint();
-                return;
-            }
-            tablet_center::overlay::draw_mode_osd(
-                ui,
-                &locale,
-                modes,
-                tablet_center::theme::mode_osd::SHOW_TIME
-                    + tablet_center::theme::mode_osd::POP_TIME,
-            );
-        });
-    h.run_steps(8);
-    h.render()
-        .unwrap()
-        .save(out.join("overlay-mode-osd.png"))
-        .unwrap();
+    use tablet_center::theme::mode_osd as motion;
+    for (name, phase) in [("overlay-mode-osd-start", 0.), ("overlay-mode-osd", 1.)] {
+        let locale = locale.clone();
+        let mut installed = false;
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(1100., 720.))
+            .wgpu()
+            .build_ui(move |ui| {
+                paint_test_backdrop(ui);
+                if !installed {
+                    tablet_center::assets::install(ui.ctx());
+                    installed = true;
+                    ui.ctx().request_repaint();
+                    return;
+                }
+                tablet_center::overlay::draw_mode_osd(
+                    ui,
+                    &locale,
+                    modes,
+                    motion::SHOW_TIME + phase * motion::POP_TIME,
+                );
+            });
+        h.run_steps(8);
+        h.render()
+            .unwrap()
+            .save(out.join(format!("{name}.png")))
+            .unwrap();
+    }
     // Entry actions in the right panel, on a grid and on a radial page.
     for (page, height, name) in [
         (3, 1600., "classic-dark-shortcuts-actions-open"),

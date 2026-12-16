@@ -51,28 +51,54 @@ fn exchange(conn: &mut BufReader<UnixStream>, request: &Request) -> io::Result<R
     }
     Ok(serde_json::from_str(&line)?)
 }
+/// Keep shortcut changes unless the user explicitly edited that mode.
+pub(crate) fn merge_modes(config: &mut Config, previous: Option<&Config>, disk: &Config) {
+    if previous.is_none_or(|old| old.pen.mode == config.pen.mode) {
+        config.pen.mode = disk.pen.mode;
+    }
+    for app in &mut config.apps {
+        if previous.is_some_and(|old| {
+            !old.apps
+                .iter()
+                .any(|a| a.id == app.id && a.pen.mode == app.pen.mode)
+        }) {
+            continue;
+        }
+        if let Some(saved) = disk.apps.iter().find(|a| a.id == app.id) {
+            app.pen.mode = saved.pen.mode;
+        }
+    }
+}
+
+type Save = (Config, serde_json::Value, u64, Config);
 pub struct Worker {
+    pub modes: mpsc::Receiver<Config>,
     pub visible: Arc<AtomicBool>,
-    pub save: mpsc::Sender<(Config, serde_json::Value, u64)>,
+    pub save: mpsc::Sender<Save>,
     pub updates: mpsc::Receiver<Result<Response, String>>,
     pub errors: mpsc::Receiver<String>,
 }
 impl Worker {
     pub fn start(ctx: egui::Context, path: PathBuf) -> Self {
-        let (save, commands) = mpsc::channel::<(Config, serde_json::Value, u64)>();
+        let (save, commands) = mpsc::channel::<Save>();
+        let (mode_tx, modes) = mpsc::channel();
         let (tx, updates) = mpsc::channel();
         let (error_tx, errors) = mpsc::channel();
         let visible = Arc::new(AtomicBool::new(true));
         let active = visible.clone();
         std::thread::spawn(move || {
             let mut client = Client::default();
+            let mut modified = path.metadata().and_then(|m| m.modified()).ok();
             loop {
                 match commands.recv_timeout(Duration::from_millis(40)) {
                     Ok(mut command) => {
-                        while let Ok(new) = commands.try_recv() {
+                        while let Ok(mut new) = commands.try_recv() {
+                            if new.2 == command.2 {
+                                new.3 = command.3;
+                            }
                             command = new;
                         }
-                        let (config, menus, epoch) = command;
+                        let (mut config, menus, epoch, previous) = command;
                         let result = (|| -> io::Result<()> {
                             let _guard = crate::system::CONFIG_IO
                                 .lock()
@@ -80,12 +106,10 @@ impl Worker {
                             if epoch != crate::system::config_epoch() {
                                 return Ok(());
                             }
-                            if let Some(parent) = path.parent() {
-                                std::fs::create_dir_all(parent)?;
-                            }
-                            let tmp = path.with_extension("json.tmp");
-                            std::fs::write(&tmp, serde_json::to_vec_pretty(&config)?)?;
-                            std::fs::rename(tmp, &path)?;
+                            tablet_config::update_at(&path, |disk| {
+                                merge_modes(&mut config, Some(&previous), &disk);
+                                config
+                            })?;
                             crate::system::save_shell_menus(menus).map_err(io::Error::other)?;
                             client.ask(&Request::Reload).map_err(|_| {
                                 io::Error::other("Settings saved. Start tabletd to apply them.")
@@ -102,6 +126,16 @@ impl Worker {
                 if !active.load(Ordering::Relaxed) {
                     continue;
                 }
+                let stamp = path.metadata().and_then(|m| m.modified()).ok();
+                if stamp != modified {
+                    if let Some(config) = std::fs::read(&path)
+                        .ok()
+                        .and_then(|data| serde_json::from_slice(&data).ok())
+                    {
+                        let _ = mode_tx.send(config);
+                        modified = stamp;
+                    }
+                }
                 let result = client.ask(&Request::Status).map_err(|e| e.to_string());
                 if tx.send(result).is_err() {
                     break;
@@ -111,6 +145,7 @@ impl Worker {
         });
         Self {
             visible,
+            modes,
             save,
             updates,
             errors,
@@ -121,6 +156,19 @@ impl Worker {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn stale_window_preserves_shortcut_but_manual_mode_changes_win() {
+        let previous = Config::default();
+        let mut disk = previous.clone();
+        disk.pen.mode = tablet_config::PenMode::Mouse;
+        let mut edit = previous.clone();
+        edit.pen.tip_sensitivity = 7;
+        merge_modes(&mut edit, Some(&previous), &disk);
+        assert_eq!(edit.pen.mode, tablet_config::PenMode::Mouse);
+        edit.pen.mode = tablet_config::PenMode::Relative;
+        merge_modes(&mut edit, Some(&previous), &disk);
+        assert_eq!(edit.pen.mode, tablet_config::PenMode::Relative);
+    }
     #[test]
     fn persistent_exchange_accepts_multiple_replies_on_one_connection() {
         let (ui, daemon) = UnixStream::pair().unwrap();

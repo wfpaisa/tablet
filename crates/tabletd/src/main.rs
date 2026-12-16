@@ -30,6 +30,7 @@ use tablet_config::{Config, DeviceInfo, Display, Gesture, KeyAction, PenMode, Pe
 #[derive(Default)]
 struct Shared {
     config: RwLock<Config>,
+    mode_writer: Option<std::sync::mpsc::Sender<(Option<String>, PenMode)>>,
     focused_app: Mutex<Option<String>>,
     touch: AtomicBool,
     /// Bumped on every reload so the device loop picks up new settings.
@@ -124,7 +125,19 @@ fn main() {
         wait_pen_away();
         return;
     }
+    let (mode_writer, changes) = std::sync::mpsc::channel::<(Option<String>, PenMode)>();
+    thread::spawn(move || {
+        for (app, mode) in changes {
+            if let Err(error) = tablet_config::update_at(&tablet_config::config_path(), |mut config| {
+                config.set_mode(app.as_deref(), mode);
+                config
+            }) {
+                eprintln!("tabletd: cannot save pen mode: {error}");
+            }
+        }
+    });
     let shared = Arc::new(Shared {
+        mode_writer: Some(mode_writer),
         config: RwLock::new(tablet_config::load()),
         double_click_ms: AtomicU64::new(devices::double_click_time().as_millis() as u64),
         ..Default::default()
@@ -416,6 +429,17 @@ fn pump(
     };
     let mut map = new_mapping();
     processor.set_mapping(map);
+    // ExpressKeys can switch mode before the next physical pen report.
+    let mut refresh = |processor: &mut pen::PenProcessor, map: &mut mapping::Mapping| {
+        let current = shared.generation.load(Ordering::Acquire);
+        if current != generation {
+            generation = current;
+            processor.set_config(effective_config(shared));
+            processor.set_double_click_time(Duration::from_millis(shared.double_click_ms.load(Ordering::Acquire)));
+            *map = new_mapping();
+            processor.set_mapping(*map);
+        }
+    };
     let mut frame = Vec::new();
     let pad_gesture = || Gesture::from_id(shared.pad_gesture.load(Ordering::Acquire));
     let mut last_tick = Instant::now();
@@ -424,6 +448,7 @@ fn pump(
     let mut mode_toggles = shared.mode_toggles.load(Ordering::Acquire);
     let mut mouse_toggles = shared.mouse_toggles.load(Ordering::Acquire);
     loop {
+        refresh(&mut processor, &mut map);
         let effects = shared.pad_effects.load(Ordering::Acquire);
         let effects_changed = processor.set_pad_effects(effects);
         let previous_mode = processor.mode();
@@ -437,7 +462,7 @@ fn pump(
         let mouse_changed = (toggles - mouse_toggles) % 2 != 0;
         if mouse_changed { processor.toggle_mouse(); }
         mouse_toggles = toggles;
-        show_mode_change(shared, previous_mode, processor.mode());
+        show_mode_change(shared, previous_mode, &mut processor);
         shared.relative_mode.store(processor.relative_mode(), Ordering::Release);
         shared.mouse_mode.store(processor.mouse_mode(), Ordering::Release);
         // A held right-or-middle button shows a ring until it is decided.
@@ -492,17 +517,10 @@ fn pump(
                 frame.push(ev);
                 continue;
             }
-            let current = shared.generation.load(Ordering::Acquire);
-            if current != generation {
-                generation = current;
-                processor.set_config(effective_config(shared));
-                processor.set_double_click_time(Duration::from_millis(shared.double_click_ms.load(Ordering::Acquire)));
-                map = new_mapping();
-                processor.set_mapping(map);
-            }
+            refresh(&mut processor, &mut map);
             let previous_mode = processor.mode();
             let mut out = processor.process_frame(&frame, pad_gesture());
-            show_mode_change(shared, previous_mode, processor.mode());
+            show_mode_change(shared, previous_mode, &mut processor);
             shared.relative_mode.store(processor.relative_mode(), Ordering::Release);
             shared.mouse_mode.store(processor.mouse_mode(), Ordering::Release);
             remap(&map, &mut out.pen);
@@ -729,9 +747,20 @@ fn hold_ring(shared: &Shared, show: bool, wait: Duration) {
     }
 }
 
-fn show_mode_change(shared: &Shared, from: PenMode, to: PenMode) {
+fn show_mode_change(shared: &Shared, from: PenMode, processor: &mut pen::PenProcessor) {
+    let to = processor.mode();
     if from == to {
         return;
+    }
+    if to == PenMode::Mouse || (from == PenMode::Mouse && to == PenMode::Pen) {
+        processor.remember_mode();
+        let app = shared.focused_app.lock().ok().and_then(|id| id.clone());
+        if let Ok(mut config) = shared.config.write() {
+            config.set_mode(app.as_deref(), to);
+        }
+        if let Some(writer) = &shared.mode_writer {
+            let _ = writer.send((app, to));
+        }
     }
     if let Ok(shell) = shared.shell.lock() {
         if let Some(tx) = shell.as_ref() {
@@ -1373,4 +1402,29 @@ fn client(stream: UnixStream, shared: &Shared) -> io::Result<()> {
         writer.write_all(b"\n")?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod mode_tests {
+    use super::*;
+
+    #[test]
+    fn shortcut_updates_profile_and_queues_both_directions() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let shared = Shared { mode_writer: Some(tx), focused_app: Mutex::new(Some("krita".into())), ..Default::default() };
+        shared.config.write().unwrap().apps.push(tablet_config::AppProfile { id: "org.kde.krita.desktop".into(), ..Default::default() });
+        let geometry = pen::Geometry { x_units_per_mm: 100., y_units_per_mm: 100., pressure_max: 4095 };
+        let mut processor = pen::PenProcessor::new(effective_config(&shared), geometry);
+        for expected in [PenMode::Mouse, PenMode::Pen] {
+            let from = processor.mode();
+            processor.toggle_mouse();
+            show_mode_change(&shared, from, &mut processor);
+            assert_eq!(rx.try_recv().unwrap(), (Some("krita".into()), expected));
+            assert_eq!(effective_config(&shared).pen.mode, expected);
+            assert_eq!(shared.config.read().unwrap().pen.mode, PenMode::Pen);
+            processor.set_config(Config::default());
+            assert_eq!(processor.mode(), PenMode::Pen);
+            processor.set_config(effective_config(&shared));
+        }
+    }
 }

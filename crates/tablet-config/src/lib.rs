@@ -772,19 +772,30 @@ impl Config {
         }
     }
 
-    pub fn effective(&self, app_id: Option<&str>) -> Config {
+    fn profile_index(&self, app_id: Option<&str>) -> Option<usize> {
         fn normalized(id: &str) -> String {
             let id = id.to_lowercase();
             id.strip_suffix(".desktop").unwrap_or(&id).to_string()
         }
+        let id = normalized(app_id?);
+        self.apps.iter().position(|app| normalized(&app.id) == id)
+            .or_else(|| self.apps.iter().position(|app| normalized(&app.id).rsplit('.').next() == Some(id.as_str())))
+    }
+
+    pub fn set_mode(&mut self, app_id: Option<&str>, mode: PenMode) {
+        if let Some(index) = self.profile_index(app_id) {
+            self.apps[index].pen.mode = mode;
+        } else {
+            self.pen.mode = mode;
+        }
+    }
+
+    pub fn effective(&self, app_id: Option<&str>) -> Config {
         let mut config = self.clone();
-        if let Some(id) = app_id.map(normalized) {
-            let profile = self.apps.iter().find(|app| normalized(&app.id) == id)
-                .or_else(|| self.apps.iter().find(|app| normalized(&app.id).rsplit('.').next() == Some(id.as_str())));
-            if let Some(app) = profile {
-                config.pen = app.pen.clone();
-                config.express_keys = app.express_keys.clone();
-            }
+        if let Some(index) = self.profile_index(app_id) {
+            let app = &self.apps[index];
+            config.pen = app.pen.clone();
+            config.express_keys = app.express_keys.clone();
         }
         config
     }
@@ -867,12 +878,23 @@ pub fn load() -> Config {
 }
 
 pub fn save(config: &Config) -> io::Result<()> {
-    let path = config_path();
+    update_at(&config_path(), |_| config.clone())
+}
+
+/// Serialize cross-process edits so an open settings window preserves shortcut changes.
+pub fn update_at(path: &std::path::Path, edit: impl FnOnce(Config) -> Config) -> io::Result<()> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }
+    let lock = fs::File::options().create(true).append(true).open(path.with_extension("lock"))?;
+    lock.lock()?;
+    let current = match fs::read(path) {
+        Ok(bytes) => serde_json::from_slice(&bytes)?,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Config::default(),
+        Err(e) => return Err(e),
+    };
     let tmp = path.with_extension("json.tmp");
-    fs::write(&tmp, serde_json::to_vec_pretty(config)?)?;
+    fs::write(&tmp, serde_json::to_vec_pretty(&edit(current))?)?;
     fs::rename(tmp, path)
 }
 
@@ -1057,6 +1079,23 @@ mod tests {
             assert!(!wireless_model(product));
             assert!(!pen_display(product));
         }
+    }
+
+    #[test]
+    fn shortcut_mode_survives_restart_in_its_profile() {
+        let dir = std::env::temp_dir().join(format!("tablet-mode-{}", std::process::id()));
+        let path = dir.join("config.json");
+        update_at(&path, |mut c| {
+            c.apps.push(AppProfile { id: "org.kde.krita.desktop".into(), ..Default::default() });
+            c.pen.lower_button = ButtonAction::PenMouseToggle;
+            c
+        }).unwrap();
+        update_at(&path, |mut c| { c.set_mode(Some("Krita"), PenMode::Mouse); c }).unwrap();
+        let saved: Config = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        assert_eq!(saved.effective(Some("krita")).pen.mode, PenMode::Mouse);
+        assert_eq!(saved.pen.mode, PenMode::Pen);
+        assert_eq!(saved.pen.lower_button, ButtonAction::PenMouseToggle);
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

@@ -1,6 +1,6 @@
 //! Non-interactive mode transition card shared by the native host and screenshots.
 use crate::{classic::shortcuts::paint_radial_button, i18n::Locale, icons, theme};
-use egui::{emath::easing, pos2, vec2, FontFamily, FontId, Rect, Stroke, Ui, Vec2};
+use egui::{emath::easing, pos2, FontFamily, FontId, Rect, Stroke, Ui, Vec2};
 use tablet_config::PenMode;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
@@ -57,16 +57,25 @@ pub fn draw_mode_osd(ui: &mut Ui, locale: &Locale, modes: ModeOsd, elapsed: f32)
     let (to, to_icon) = mode_content(modes.to);
     let y = rect.top() + t::ICON_CENTER_Y;
     let pop = ((elapsed - t::SHOW_TIME) / t::POP_TIME).clamp(0., 1.);
-    let pop = 1. + t::POP_SCALE * (std::f32::consts::PI * pop).sin();
+    let progress = pop * pop * (3. - 2. * pop);
+    let active = progress >= 0.5;
+    let pulse = t::POP_SCALE * (std::f32::consts::TAU * pop).sin();
+    let tint = |v| t::PREVIOUS_ICON.lerp_to_gamma(theme::TEXT, v);
     for (x, scale, icon, active, color) in [
         (
             center.x - t::BUTTON_OFFSET,
-            1.,
+            1. + pulse.max(0.),
             from_icon,
-            false,
-            t::PREVIOUS_ICON,
+            !active,
+            tint(1. - progress),
         ),
-        (center.x + t::BUTTON_OFFSET, pop, to_icon, true, theme::TEXT),
+        (
+            center.x + t::BUTTON_OFFSET,
+            1. - pulse.min(0.),
+            to_icon,
+            active,
+            tint(progress),
+        ),
     ] {
         let at = pos2(x, y);
         paint_radial_button(card.painter(), at, t::BUTTON_RADIUS * scale, scale, active);
@@ -76,7 +85,7 @@ pub fn draw_mode_osd(ui: &mut Ui, locale: &Locale, modes: ModeOsd, elapsed: f32)
         );
     }
 
-    let arrow = pos2(center.x - (1. - opening) * t::ARROW_TRAVEL, y);
+    let arrow = pos2(center.x - (1. - progress) * t::ARROW_TRAVEL, y);
     egui::Image::new(icons::source("mode-arrow"))
         .tint(theme::TEXT)
         .paint_at(
@@ -84,18 +93,27 @@ pub fn draw_mode_osd(ui: &mut Ui, locale: &Locale, modes: ModeOsd, elapsed: f32)
             Rect::from_center_size(arrow, Vec2::splat(t::ARROW_SIZE)),
         );
 
-    let mut label = egui::text::LayoutJob::default();
-    for (value, family) in [
-        (format!("{} → ", locale.t(from)), FontFamily::Proportional),
-        (locale.t(to), FontFamily::Name("bold".into())),
-    ] {
-        label.append(
-            &value,
-            0.,
-            egui::TextFormat::simple(FontId::new(t::FONT, family), theme::TEXT),
-        );
-    }
-    let label = card.painter().layout_job(label);
-    let position = rect.center_top() + vec2(0., t::LABEL_CENTER_Y) - label.size() / 2.;
-    card.painter().galley(position, label, theme::TEXT);
+    // The embedded Roboto subset has no arrow glyph.
+    let left = card.painter().layout_no_wrap(
+        locale.t(from),
+        FontId::proportional(t::FONT),
+        tint(1. - progress),
+    );
+    let right = card.painter().layout_no_wrap(
+        locale.t(to),
+        FontId::new(t::FONT, FontFamily::Name("bold".into())),
+        tint(progress),
+    );
+    let mid = pos2(
+        center.x + (left.size().x - right.size().x) / 2.,
+        rect.top() + t::LABEL_CENTER_Y,
+    );
+    let gap = t::FONT / 2. + theme::SPACE_6;
+    let left_pos = pos2(mid.x - gap - left.size().x, mid.y - left.size().y / 2.);
+    let right_pos = pos2(mid.x + gap, mid.y - right.size().y / 2.);
+    card.painter().galley(left_pos, left, theme::TEXT);
+    card.painter().galley(right_pos, right, theme::TEXT);
+    egui::Image::new(icons::source("mode-arrow"))
+        .tint(theme::TEXT)
+        .paint_at(&card, Rect::from_center_size(mid, Vec2::splat(t::FONT)));
 }
