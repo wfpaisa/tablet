@@ -1,7 +1,8 @@
 //! Feedback drawn by the Tablet Center GNOME Shell extension
 //! (`gnome-extension/`), reached over D-Bus. Calls run on their own thread
-//! so the pen loop never waits on the bus; without the extension they fail
-//! quietly.
+//! so the pen loop never waits on the bus. Without the extension, the mode
+//! change and the hold ring go to the shortcut host, which shows them through
+//! GnomeKit (the shared GNOME Shell extension) or draws the mode itself.
 
 use std::{
     sync::mpsc::{self, Sender},
@@ -36,13 +37,20 @@ fn mode_name(mode: PenMode) -> &'static str {
     }
 }
 
-pub fn spawn(mode_fallback: impl Fn(PenMode, PenMode) + Send + 'static) -> Sender<Feedback> {
+/// `ring_fallback` gets `Some(fill time)` to show the hold ring elsewhere and
+/// `None` to hide it, when the extension did not take it.
+pub fn spawn(
+    mode_fallback: impl Fn(PenMode, PenMode) + Send + 'static,
+    ring_fallback: impl Fn(Option<u32>) + Send + 'static,
+) -> Sender<Feedback> {
     let (tx, rx) = mpsc::channel::<Feedback>();
     thread::spawn(move || {
         // Connected on demand and dropped after a failed call: tabletd may
         // start before the session bus is usable, and giving up then would
         // silence the ring and menus until tabletd restarts.
         let mut conn: Option<zbus::blocking::Connection> = None;
+        // The fallback showed the last ring, so it hides it too.
+        let mut ring_elsewhere = false;
         for feedback in rx {
             if conn.is_none() {
                 conn = zbus::blocking::connection::Builder::session()
@@ -71,6 +79,16 @@ pub fn spawn(mode_fallback: impl Fn(PenMode, PenMode) + Send + 'static) -> Sende
             match feedback {
                 Feedback::Menu { shown, .. } => { let _ = shown.send(reply.is_ok()); }
                 Feedback::ModeChanged { from, to } if reply.is_err() => mode_fallback(from, to),
+                Feedback::HoldRing { ms, .. } => {
+                    ring_elsewhere = reply.is_err();
+                    if ring_elsewhere {
+                        ring_fallback(Some(ms));
+                    }
+                }
+                Feedback::Hide if ring_elsewhere => {
+                    ring_elsewhere = false;
+                    ring_fallback(None);
+                }
                 _ => {}
             }
         }
