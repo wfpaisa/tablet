@@ -171,6 +171,19 @@ fn main() {
                 "name": "mode_osd", "from": from, "to": to,
             }), x11);
         }
+    }, {
+        let ring = Arc::downgrade(&shared);
+        move |fill: Option<u32>| {
+            // Only GnomeKit can draw it without the extension; the host asks
+            // it. Elsewhere nothing would draw it, so no host is started.
+            if let Some(shared) = ring.upgrade().filter(|_| on_gnome()) {
+                let request = match fill {
+                    Some(ms) => serde_json::json!({ "name": "hold_ring", "ms": ms }),
+                    None => serde_json::json!({ "name": "hide_ring" }),
+                };
+                send_to_shortcut_host(&shared.shortcut_host, request, false);
+            }
+        }
     });
     *shared.shell.lock().unwrap() = Some(shell);
     let focus = Arc::clone(&shared);
@@ -875,6 +888,10 @@ fn show_shortcut(shared: &Shared, shortcut: Shortcut, centered: bool) {
         "centered": centered,
     });
     send_to_shortcut_host(&shared.shortcut_host, request, false);
+}
+
+fn on_gnome() -> bool {
+    std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|desktops| desktops.split(':').any(|d| d.eq_ignore_ascii_case("GNOME")))
 }
 
 fn send_to_shortcut_host(host: &Mutex<Option<(Child, ChildStdin)>>, request: serde_json::Value, mode_x11: bool) {
