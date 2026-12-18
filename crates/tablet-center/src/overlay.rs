@@ -1,8 +1,8 @@
 //! Persistent stdin shortcut host and transparent native overlay viewports.
 mod mode_osd;
-pub use mode_osd::{draw_mode_osd, ModeOsd};
+pub use mode_osd::{draw_mode_osd, mode_notice, ModeOsd};
 
-use crate::{classic::shortcuts, i18n::Locale, theme};
+use crate::{classic::shortcuts, gnomekit, i18n::Locale, theme};
 use egui::{pos2, vec2, Pos2, Rect, Vec2};
 use std::{
     io::BufRead,
@@ -77,8 +77,25 @@ pub fn place(
         clamp(target.y, menu.y, viewport.y) - menu.y / 2.,
     )
 }
+/// The hold ring, which only GnomeKit draws in the host.
+#[derive(Debug, PartialEq)]
+enum Ring {
+    Show(Duration),
+    Hide,
+}
+impl Ring {
+    fn parse(line: &str) -> Option<Self> {
+        let v: serde_json::Value = serde_json::from_str(line).ok()?;
+        match v["name"].as_str()? {
+            "hold_ring" => Some(Self::Show(Duration::from_millis(v["ms"].as_u64()?))),
+            "hide_ring" => Some(Self::Hide),
+            _ => None,
+        }
+    }
+}
+
 enum HostMessage {
-    Shortcut(ShowRequest, Box<Config>),
+    Shortcut(ShowRequest, Box<Config>, Option<gnomekit::MenuPlacement>),
     Mode(ModeOsd, Arc<Locale>),
 }
 
@@ -101,6 +118,10 @@ pub struct Host {
     opened: Instant,
     closing: Option<(Instant, Option<KeyAction>)>,
     focused: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// The work area GnomeKit placed the open menu window on.
+    menu_area: Option<Rect>,
+    /// GnomeKit keeps the menu window from taking focus.
+    menu_unfocused: bool,
     locale: std::sync::Arc<Locale>,
     events: mpsc::Receiver<Option<KeyAction>>,
     event_tx: mpsc::Sender<Option<KeyAction>>,
@@ -131,6 +152,7 @@ impl Host {
         let (end, eof) = mpsc::channel();
         let ctx = cc.egui_ctx.clone();
         std::thread::spawn(move || {
+            let mut kit = gnomekit::Kit::new();
             for line in std::io::stdin().lock().lines() {
                 let Ok(line) = line else { break };
                 // Read fresh settings off the event loop.
@@ -139,9 +161,26 @@ impl Host {
                         tablet_config::config_path().with_file_name("language"),
                     )
                     .unwrap_or_else(|_| "en".into());
-                    HostMessage::Mode(mode, Locale::new(language.trim()).into())
+                    let locale = Locale::new(language.trim());
+                    kit.user_action();
+                    let (icon, label) = mode_notice(&locale, mode);
+                    if kit.notice(icon, &label) {
+                        continue;
+                    }
+                    HostMessage::Mode(mode, locale.into())
                 } else if let Some(request) = ShowRequest::parse(&line) {
-                    HostMessage::Shortcut(request, Box::new(tablet_config::load()))
+                    kit.user_action();
+                    let placement = request.at.and_then(|at| kit.reserve_menu(at));
+                    HostMessage::Shortcut(request, Box::new(tablet_config::load()), placement)
+                } else if let Some(ring) = Ring::parse(&line) {
+                    match ring {
+                        Ring::Show(fill) => {
+                            kit.user_action();
+                            kit.ring(fill);
+                        }
+                        Ring::Hide => kit.hide_ring(),
+                    }
+                    continue;
                 } else {
                     continue;
                 };
@@ -166,6 +205,8 @@ impl Host {
             opened: Instant::now(),
             closing: None,
             focused: Default::default(),
+            menu_area: None,
+            menu_unfocused: false,
             locale: Locale::new("en").into(),
             events,
             event_tx,
@@ -184,8 +225,25 @@ impl Host {
             self.closing = Some((Instant::now(), Some(action)));
         }
     }
-    fn receive(&mut self, request: ShowRequest, config: Config) {
+    fn receive(
+        &mut self,
+        request: ShowRequest,
+        config: Config,
+        placement: Option<gnomekit::MenuPlacement>,
+    ) {
         let replacing = self.shown;
+        // The open menu window is reused, so no new window takes a reservation.
+        let placement = match placement {
+            Some(reserved) if replacing => {
+                gnomekit::cancel(reserved.placement);
+                None
+            }
+            other => other,
+        };
+        if !replacing {
+            self.menu_area = placement.as_ref().map(|p| p.area);
+            self.menu_unfocused = placement.is_some();
+        }
         if self.shown
             && self.closing.is_none()
             && self
@@ -281,7 +339,9 @@ impl eframe::App for Host {
         }
         while let Ok(message) = self.messages.try_recv() {
             match message {
-                HostMessage::Shortcut(request, config) => self.receive(request, *config),
+                HostMessage::Shortcut(request, config, placement) => {
+                    self.receive(request, *config, placement)
+                }
                 HostMessage::Mode(modes, locale) => {
                     self.mode_notice = Some(ModeNotice {
                         modes,
@@ -354,12 +414,17 @@ impl eframe::App for Host {
             .with_transparent(true)
             .with_always_on_top()
             .with_taskbar(false)
-            .with_active(true)
-            .with_maximized(true);
-        if let Some(m) = monitor {
-            builder = builder
-                .with_position(m.bounds.min)
-                .with_inner_size(m.bounds.size());
+            .with_active(!self.menu_unfocused);
+        if let Some(area) = self.menu_area {
+            // GnomeKit places it over the work area of the pen's monitor.
+            builder = builder.with_position(area.min).with_inner_size(area.size());
+        } else {
+            builder = builder.with_maximized(true);
+            if let Some(m) = monitor {
+                builder = builder
+                    .with_position(m.bounds.min)
+                    .with_inner_size(m.bounds.size());
+            }
         }
         let ctx = ui.ctx().clone();
         let config = self.config.clone();
@@ -589,6 +654,16 @@ mod tests {
         );
     }
     #[test]
+    fn ring_requests_parse() {
+        assert_eq!(
+            Ring::parse(r#"{"name":"hold_ring","ms":800}"#),
+            Some(Ring::Show(Duration::from_millis(800)))
+        );
+        assert_eq!(Ring::parse(r#"{"name":"hide_ring"}"#), Some(Ring::Hide));
+        assert_eq!(Ring::parse(r#"{"name":"hold_ring"}"#), None);
+        assert_eq!(Ring::parse(r#"{"name":"keypad"}"#), None);
+    }
+    #[test]
     fn same_request_toggles_and_disabled_action_does_not_close() {
         let (_tx, messages) = mpsc::channel();
         let (_end, eof) = mpsc::channel();
@@ -605,21 +680,24 @@ mod tests {
             opened: Instant::now(),
             closing: None,
             focused: Default::default(),
+            menu_area: None,
+            menu_unfocused: false,
             locale: Locale::new("en").into(),
             events,
             event_tx,
         };
         let request = ShowRequest::parse(r#"{"name":"express_menu"}"#).unwrap();
-        host.receive(request.clone(), Config::default());
+        host.receive(request.clone(), Config::default(), None);
         assert!(host.shown);
         assert_eq!(host.pending_shortcut(), Some(&request));
         host.run_shortcut_action(KeyAction::Disabled);
         assert!(host.closing.is_none());
-        host.receive(request, Config::default());
+        host.receive(request, Config::default(), None);
         assert!(host.closing.is_some());
         host.receive(
             ShowRequest::parse(r#"{"name":"keypad"}"#).unwrap(),
             Config::default(),
+            None,
         );
         assert!(host.closing.is_none());
         assert!(host.shown);
