@@ -21,16 +21,6 @@ impl ModeOsd {
     }
 }
 
-/// The notice GnomeKit shows instead of the card: a theme icon and the new
-/// mode's name, translated.
-pub fn mode_notice(locale: &Locale, modes: ModeOsd) -> (&'static str, String) {
-    let icon = match modes.to {
-        PenMode::Pen => "input-tablet-symbolic",
-        PenMode::Mouse | PenMode::Relative => "input-mouse-symbolic",
-    };
-    (icon, locale.t(mode_content(modes.to).0).to_string())
-}
-
 fn mode_content(mode: PenMode) -> (&'static str, &'static str) {
     match mode {
         PenMode::Pen => ("Pen", "mode-pen"),

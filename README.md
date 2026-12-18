@@ -121,11 +121,6 @@ Tablet Center is the settings app.
 Settings are stored in `~/.config/tablet-center/config.json`. The app and
 service communicate through `$XDG_RUNTIME_DIR/tabletd.sock`.
 
-On GNOME, on-screen feedback comes from Tablet's own Shell extension, or
-from [GnomeKit](https://github.com/wfpaisa/GnomeKit), an extension shared by
-several apps, when Tablet's is not installed. See
-[docs/gnomekit.md](docs/gnomekit.md).
-
 ## Development
 
 Install [`just`](https://github.com/casey/just) to run the project tasks.

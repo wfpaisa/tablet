@@ -12,9 +12,6 @@ serde_json.workspace = true
 serde.workspace = true
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 tablet-config.workspace = true
-gnomekit.workspace = true
-async-io.workspace = true
-futures-util.workspace = true
 rustix = { version = "1", features = ["fs"] }
 raw-window-handle = "0.6"
 wayland-client = "0.31"

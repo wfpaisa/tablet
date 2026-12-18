@@ -11,8 +11,3 @@ license = "GPL-3.0-or-later"
 tablet-config = { path = "crates/tablet-config" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-# GnomeKit's Rust SDK: the GNOME Shell extension shared with other apps
-# (menu placement, notices, markers). Pinned to a reviewed commit.
-gnomekit = { git = "https://github.com/wfpaisa/GnomeKit", rev = "b85872f6295d7f498f58f776bf73d81514c4566e" }
-async-io = "2"
-futures-util = { version = "0.3", default-features = false, features = ["std"] }

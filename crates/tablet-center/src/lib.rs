@@ -4,7 +4,6 @@ mod blur;
 pub mod classic;
 pub mod daemon;
 pub mod frame;
-pub mod gnomekit;
 pub mod i18n;
 pub mod icons;
 pub mod overlay;
