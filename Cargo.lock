@@ -2899,7 +2899,7 @@ dependencies = [
 
 [[package]]
 name = "tablet-center"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "chrono",
  "eframe",
@@ -2921,7 +2921,7 @@ dependencies = [
 
 [[package]]
 name = "tablet-config"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "serde",
  "serde_json",
@@ -2929,7 +2929,7 @@ dependencies = [
 
 [[package]]
 name = "tabletd"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "evdev",
  "libc",
