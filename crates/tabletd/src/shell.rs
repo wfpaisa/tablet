@@ -21,6 +21,8 @@ pub enum Feedback {
     /// An on-screen shortcut by name, at a desktop point if known; `shown`
     /// learns whether the extension took it.
     Menu { name: &'static str, at: Option<(i32, i32)>, centered: bool, shown: Sender<bool> },
+    /// A desktop notification (freedesktop), independent of the extension.
+    Notify { summary: String, body: String },
 }
 
 const BUS_NAME: &str = "dev.tabletcenter.Shell";
@@ -43,6 +45,8 @@ pub fn spawn(mode_fallback: impl Fn(PenMode, PenMode) + Send + 'static) -> Sende
         // start before the session bus is usable, and giving up then would
         // silence the ring and menus until tabletd restarts.
         let mut conn: Option<zbus::blocking::Connection> = None;
+        // Id of our last notification, replaced so changes do not pile up.
+        let mut notice_id = 0u32;
         for feedback in rx {
             if conn.is_none() {
                 conn = zbus::blocking::connection::Builder::session()
@@ -52,6 +56,20 @@ pub fn spawn(mode_fallback: impl Fn(PenMode, PenMode) + Send + 'static) -> Sende
             let reply = match conn.as_ref() {
                 None => Err(zbus::Error::Failure("no session bus".into())),
                 Some(conn) => match &feedback {
+                    Feedback::Notify { summary, body } => {
+                        let hints = std::collections::HashMap::from([("transient", zbus::zvariant::Value::from(true))]);
+                        let reply = conn.call_method(
+                            Some("org.freedesktop.Notifications"),
+                            "/org/freedesktop/Notifications",
+                            Some("org.freedesktop.Notifications"),
+                            "Notify",
+                            &("Tablet Center", notice_id, "input-tablet-symbolic", summary.as_str(), body.as_str(), Vec::<&str>::new(), hints, 2500i32),
+                        );
+                        if let Ok(id) = reply.as_ref().map(|m| m.body().deserialize::<u32>()) {
+                            notice_id = id.unwrap_or(0);
+                        }
+                        reply
+                    }
                     Feedback::ModeChanged { from, to } => conn.call_method(Some(BUS_NAME), PATH, Some(BUS_NAME), "ShowModeOsd", &(mode_name(*from), mode_name(*to))),
                     Feedback::HoldRing { x, y, ms } => {
                         conn.call_method(Some(BUS_NAME), PATH, Some(BUS_NAME), "ShowHoldRing", &(x, y, ms))

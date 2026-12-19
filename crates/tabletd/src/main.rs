@@ -789,6 +789,19 @@ fn toggle_display(shared: &Shared) {
     *current = Some(targets[next].clone());
     drop(current);
     shared.generation.fetch_add(1, Ordering::AcqRel);
+    let (summary, body) = match &targets[next] {
+        None => ("All displays".to_string(), String::new()),
+        Some(id) => shared
+            .displays
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|d| &d.id == id)
+            .map_or_else(|| ("Display".to_string(), String::new()), |d| (d.name.clone(), d.connector.clone())),
+    };
+    if let Some(tx) = shared.shell.lock().unwrap().as_ref() {
+        let _ = tx.send(shell::Feedback::Notify { summary, body });
+    }
 }
 
 /// Opens an on-screen shortcut under the pen. The host window closes it
