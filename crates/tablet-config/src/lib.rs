@@ -625,7 +625,7 @@ impl Family {
         matches!(self, IntuosS | IntuosSWireless | IntuosM | IntuosMWireless | Intuos2015S | Intuos2015M)
     }
     /// Intuos 2015 (Art/Photo/Comic/Draw, CTL/CTH-490 and 690): the kernel's
-    /// INTUOSHT2 pad reports BTN_LEFT, BTN_RIGHT, BTN_FORWARD, BTN_BACK.
+    /// INTUOSHT2 pad reports BTN_RIGHT, BTN_LEFT, BTN_FORWARD, BTN_BACK.
     pub fn bamboo_pad(self) -> bool { matches!(self, Family::Intuos2015S | Family::Intuos2015M) }
 }
 
