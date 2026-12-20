@@ -319,5 +319,13 @@
   "Absolute": "Абсолютный",
   "Same as pen": "Как у пера",
   "Each spot on the tablet is a spot on the screen, like the pen.": "Каждая точка планшета соответствует точке экрана, как у пера.",
-  "Moves the pointer like a regular mouse. Lift the mouse off the tablet to reposition it.": "Перемещает указатель как обычная мышь. Поднимите мышь с планшета, чтобы переставить её."
+  "Moves the pointer like a regular mouse. Lift the mouse off the tablet to reposition it.": "Перемещает указатель как обычная мышь. Поднимите мышь с планшета, чтобы переставить её.",
+  "Two shortcuts to get started": "Два сочетания для начала",
+  "Turn on the ones you want. You can change them anytime on the Pen and ExpressKeys pages.": "Включите нужные. Их можно изменить в любой момент на страницах «Перо» и ExpressKeys.",
+  "Hold the button and drag the pen to scroll pages and move around the canvas, in any app.": "Удерживайте кнопку и ведите пером, чтобы прокручивать страницы и перемещаться по холсту в любом приложении.",
+  "Press it to switch the pen to mouse mode, for Wayland apps that do not detect the tablet but do work with a mouse. Press it again to go back to the pen.": "Нажмите, чтобы переключить перо в режим мыши — для приложений Wayland, которые не видят планшет, но работают с мышью. Нажмите ещё раз, чтобы вернуться к перу.",
+  "Apply": "Применить",
+  "Not now": "Не сейчас",
+  "Turn it on if you want it. You can change it anytime on the Pen page.": "Включите, если нужно. Это можно изменить в любой момент на странице «Перо».",
+  "A shortcut to get started": "Сочетание для начала"
 }

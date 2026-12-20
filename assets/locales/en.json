@@ -163,5 +163,13 @@
   "Absolute": "Absolute",
   "Same as pen": "Same as pen",
   "Each spot on the tablet is a spot on the screen, like the pen.": "Each spot on the tablet is a spot on the screen, like the pen.",
-  "Moves the pointer like a regular mouse. Lift the mouse off the tablet to reposition it.": "Moves the pointer like a regular mouse. Lift the mouse off the tablet to reposition it."
+  "Moves the pointer like a regular mouse. Lift the mouse off the tablet to reposition it.": "Moves the pointer like a regular mouse. Lift the mouse off the tablet to reposition it.",
+  "Two shortcuts to get started": "Two shortcuts to get started",
+  "Turn on the ones you want. You can change them anytime on the Pen and ExpressKeys pages.": "Turn on the ones you want. You can change them anytime on the Pen and ExpressKeys pages.",
+  "Hold the button and drag the pen to scroll pages and move around the canvas, in any app.": "Hold the button and drag the pen to scroll pages and move around the canvas, in any app.",
+  "Press it to switch the pen to mouse mode, for Wayland apps that do not detect the tablet but do work with a mouse. Press it again to go back to the pen.": "Press it to switch the pen to mouse mode, for Wayland apps that do not detect the tablet but do work with a mouse. Press it again to go back to the pen.",
+  "Apply": "Apply",
+  "Not now": "Not now",
+  "Turn it on if you want it. You can change it anytime on the Pen page.": "Turn it on if you want it. You can change it anytime on the Pen page.",
+  "A shortcut to get started": "A shortcut to get started"
 }

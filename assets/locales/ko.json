@@ -319,5 +319,13 @@
   "Absolute": "절대",
   "Same as pen": "펜과 동일",
   "Each spot on the tablet is a spot on the screen, like the pen.": "펜처럼 태블릿의 각 지점이 화면의 한 지점에 대응합니다.",
-  "Moves the pointer like a regular mouse. Lift the mouse off the tablet to reposition it.": "일반 마우스처럼 포인터를 움직입니다. 위치를 옮기려면 마우스를 태블릿에서 들어 올리세요."
+  "Moves the pointer like a regular mouse. Lift the mouse off the tablet to reposition it.": "일반 마우스처럼 포인터를 움직입니다. 위치를 옮기려면 마우스를 태블릿에서 들어 올리세요.",
+  "Two shortcuts to get started": "시작을 위한 두 가지 단축키",
+  "Turn on the ones you want. You can change them anytime on the Pen and ExpressKeys pages.": "원하는 항목을 켜세요. 펜 및 ExpressKeys 페이지에서 언제든지 바꿀 수 있습니다.",
+  "Hold the button and drag the pen to scroll pages and move around the canvas, in any app.": "버튼을 누른 채 펜을 끌면 어떤 앱에서든 페이지를 스크롤하고 캔버스를 이동할 수 있습니다.",
+  "Press it to switch the pen to mouse mode, for Wayland apps that do not detect the tablet but do work with a mouse. Press it again to go back to the pen.": "누르면 펜이 마우스 모드로 바뀝니다. 태블릿은 인식하지 못하지만 마우스는 되는 Wayland 앱에 유용합니다. 다시 누르면 펜으로 돌아갑니다.",
+  "Apply": "적용",
+  "Not now": "나중에",
+  "Turn it on if you want it. You can change it anytime on the Pen page.": "원하면 켜세요. 펜 페이지에서 언제든지 바꿀 수 있습니다.",
+  "A shortcut to get started": "시작을 위한 단축키"
 }

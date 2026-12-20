@@ -328,5 +328,13 @@
   "Absolute": "Absoluto",
   "Same as pen": "Igual que el lápiz",
   "Each spot on the tablet is a spot on the screen, like the pen.": "Cada punto de la tableta es un punto de la pantalla, como con el lápiz.",
-  "Moves the pointer like a regular mouse. Lift the mouse off the tablet to reposition it.": "Mueve el cursor como un mouse normal. Levanta el mouse de la tableta para reubicarlo."
+  "Moves the pointer like a regular mouse. Lift the mouse off the tablet to reposition it.": "Mueve el cursor como un mouse normal. Levanta el mouse de la tableta para reubicarlo.",
+  "Two shortcuts to get started": "Dos atajos para empezar",
+  "Turn on the ones you want. You can change them anytime on the Pen and ExpressKeys pages.": "Activa los que quieras. Puedes cambiarlos cuando quieras en las páginas Lápiz y ExpressKeys.",
+  "Hold the button and drag the pen to scroll pages and move around the canvas, in any app.": "Mantén pulsado el botón y arrastra el lápiz para desplazarte por las páginas y moverte por el lienzo, en cualquier aplicación.",
+  "Press it to switch the pen to mouse mode, for Wayland apps that do not detect the tablet but do work with a mouse. Press it again to go back to the pen.": "Púlsala para pasar el lápiz a modo mouse, útil en aplicaciones de Wayland que no detectan la tableta pero sí el mouse. Vuelve a pulsarla para regresar al lápiz.",
+  "Apply": "Aplicar",
+  "Not now": "Ahora no",
+  "Turn it on if you want it. You can change it anytime on the Pen page.": "Actívalo si lo quieres. Puedes cambiarlo cuando quieras en la página Lápiz.",
+  "A shortcut to get started": "Un atajo para empezar"
 }

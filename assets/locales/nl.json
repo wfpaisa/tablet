@@ -319,5 +319,13 @@
   "Absolute": "Absoluut",
   "Same as pen": "Zelfde als pen",
   "Each spot on the tablet is a spot on the screen, like the pen.": "Elk punt op het tablet is een punt op het scherm, net als bij de pen.",
-  "Moves the pointer like a regular mouse. Lift the mouse off the tablet to reposition it.": "Beweegt de aanwijzer als een gewone muis. Til de muis van het tablet om hem te verplaatsen."
+  "Moves the pointer like a regular mouse. Lift the mouse off the tablet to reposition it.": "Beweegt de aanwijzer als een gewone muis. Til de muis van het tablet om hem te verplaatsen.",
+  "Two shortcuts to get started": "Twee sneltoetsen om te beginnen",
+  "Turn on the ones you want. You can change them anytime on the Pen and ExpressKeys pages.": "Zet aan wat je wilt. Je kunt ze altijd wijzigen op de pagina's Pen en ExpressKeys.",
+  "Hold the button and drag the pen to scroll pages and move around the canvas, in any app.": "Houd de knop ingedrukt en sleep de pen om door pagina's te scrollen en over het canvas te bewegen, in elke app.",
+  "Press it to switch the pen to mouse mode, for Wayland apps that do not detect the tablet but do work with a mouse. Press it again to go back to the pen.": "Druk erop om de pen in muismodus te zetten, voor Wayland-apps die de tablet niet herkennen maar wel met een muis werken. Druk nogmaals om terug te gaan naar de pen.",
+  "Apply": "Toepassen",
+  "Not now": "Niet nu",
+  "Turn it on if you want it. You can change it anytime on the Pen page.": "Zet het aan als je wilt. Je kunt het altijd wijzigen op de pagina Pen.",
+  "A shortcut to get started": "Een sneltoets om te beginnen"
 }

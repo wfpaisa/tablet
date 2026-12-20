@@ -319,5 +319,13 @@
   "Absolute": "Assoluto",
   "Same as pen": "Come la penna",
   "Each spot on the tablet is a spot on the screen, like the pen.": "Ogni punto della tavoletta corrisponde a un punto dello schermo, come con la penna.",
-  "Moves the pointer like a regular mouse. Lift the mouse off the tablet to reposition it.": "Muove il puntatore come un normale mouse. Solleva il mouse dalla tavoletta per riposizionarlo."
+  "Moves the pointer like a regular mouse. Lift the mouse off the tablet to reposition it.": "Muove il puntatore come un normale mouse. Solleva il mouse dalla tavoletta per riposizionarlo.",
+  "Two shortcuts to get started": "Due scorciatoie per iniziare",
+  "Turn on the ones you want. You can change them anytime on the Pen and ExpressKeys pages.": "Attiva quelle che vuoi. Puoi cambiarle in qualsiasi momento nelle pagine Penna ed ExpressKeys.",
+  "Hold the button and drag the pen to scroll pages and move around the canvas, in any app.": "Tieni premuto il pulsante e trascina la penna per scorrere le pagine e muoverti sulla tela, in qualsiasi app.",
+  "Press it to switch the pen to mouse mode, for Wayland apps that do not detect the tablet but do work with a mouse. Press it again to go back to the pen.": "Premilo per passare la penna in modalità mouse, per le app Wayland che non rilevano la tavoletta ma funzionano con un mouse. Premilo di nuovo per tornare alla penna.",
+  "Apply": "Applica",
+  "Not now": "Non ora",
+  "Turn it on if you want it. You can change it anytime on the Pen page.": "Attivala se vuoi. Puoi cambiarla in qualsiasi momento nella pagina Penna.",
+  "A shortcut to get started": "Una scorciatoia per iniziare"
 }

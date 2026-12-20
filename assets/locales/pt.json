@@ -319,5 +319,13 @@
   "Absolute": "Absoluto",
   "Same as pen": "Igual à caneta",
   "Each spot on the tablet is a spot on the screen, like the pen.": "Cada ponto da mesa corresponde a um ponto da tela, como com a caneta.",
-  "Moves the pointer like a regular mouse. Lift the mouse off the tablet to reposition it.": "Move o ponteiro como um mouse comum. Levante o mouse da mesa para reposicioná-lo."
+  "Moves the pointer like a regular mouse. Lift the mouse off the tablet to reposition it.": "Move o ponteiro como um mouse comum. Levante o mouse da mesa para reposicioná-lo.",
+  "Two shortcuts to get started": "Dois atalhos para começar",
+  "Turn on the ones you want. You can change them anytime on the Pen and ExpressKeys pages.": "Ative os que quiser. Você pode alterá-los a qualquer momento nas páginas Caneta e ExpressKeys.",
+  "Hold the button and drag the pen to scroll pages and move around the canvas, in any app.": "Mantenha o botão pressionado e arraste a caneta para rolar páginas e se mover pela tela de desenho, em qualquer app.",
+  "Press it to switch the pen to mouse mode, for Wayland apps that do not detect the tablet but do work with a mouse. Press it again to go back to the pen.": "Pressione para mudar a caneta para o modo mouse, em apps Wayland que não detectam a mesa mas funcionam com mouse. Pressione de novo para voltar à caneta.",
+  "Apply": "Aplicar",
+  "Not now": "Agora não",
+  "Turn it on if you want it. You can change it anytime on the Pen page.": "Ative se quiser. Você pode alterá-lo a qualquer momento na página Caneta.",
+  "A shortcut to get started": "Um atalho para começar"
 }

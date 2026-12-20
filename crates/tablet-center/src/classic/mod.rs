@@ -1,6 +1,7 @@
 //! Classic left column (tab switch, device navigation, settings) and Pen page.
 pub mod callout;
 pub mod devices;
+pub mod first_run;
 pub mod pen;
 pub mod settings;
 pub mod shortcuts;

@@ -319,5 +319,13 @@
   "Absolute": "Mutlak",
   "Same as pen": "Kalemle aynı",
   "Each spot on the tablet is a spot on the screen, like the pen.": "Tabletteki her nokta, kalemde olduğu gibi ekrandaki bir noktadır.",
-  "Moves the pointer like a regular mouse. Lift the mouse off the tablet to reposition it.": "İşaretçiyi normal bir fare gibi hareket ettirir. Yeniden konumlandırmak için fareyi tabletten kaldırın."
+  "Moves the pointer like a regular mouse. Lift the mouse off the tablet to reposition it.": "İşaretçiyi normal bir fare gibi hareket ettirir. Yeniden konumlandırmak için fareyi tabletten kaldırın.",
+  "Two shortcuts to get started": "Başlamak için iki kısayol",
+  "Turn on the ones you want. You can change them anytime on the Pen and ExpressKeys pages.": "İstediklerinizi açın. Bunları Kalem ve ExpressKeys sayfalarından istediğiniz zaman değiştirebilirsiniz.",
+  "Hold the button and drag the pen to scroll pages and move around the canvas, in any app.": "Düğmeyi basılı tutup kalemi sürükleyerek her uygulamada sayfaları kaydırın ve tuvalde gezinin.",
+  "Press it to switch the pen to mouse mode, for Wayland apps that do not detect the tablet but do work with a mouse. Press it again to go back to the pen.": "Kalemi fare moduna geçirmek için basın; tableti algılamayan ama fareyle çalışan Wayland uygulamaları için. Kaleme dönmek için tekrar basın.",
+  "Apply": "Uygula",
+  "Not now": "Şimdi değil",
+  "Turn it on if you want it. You can change it anytime on the Pen page.": "İsterseniz açın. Kalem sayfasından istediğiniz zaman değiştirebilirsiniz.",
+  "A shortcut to get started": "Başlamak için bir kısayol"
 }

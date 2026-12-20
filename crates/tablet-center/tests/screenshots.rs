@@ -280,6 +280,28 @@ fn devices_screenshots() {
         .unwrap()
         .save(out.join("classic-dark-devices-mouse-ptk640-actions.png"))
         .unwrap();
+    // First-run modal over the pen page: keys and keyless tablets, and Spanish.
+    for (name, product, language) in [
+        ("classic-dark-first-run", 0x0374, "en"),
+        ("classic-dark-first-run-dtc121", 0x03ce, "en"),
+        ("classic-dark-first-run-es", 0x0374, "es"),
+    ] {
+        let mut app = tablet_center::App::simulated();
+        app.first_run = Some(Default::default());
+        app.locale = tablet_center::i18n::Locale::new(language);
+        if let Some(device) = app.status.device.as_mut() {
+            device.product = product;
+        }
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(1100., 720.))
+            .wgpu()
+            .build_ui_state(|ui, app: &mut tablet_center::App| app.show(ui), app);
+        h.run_steps(8);
+        h.render()
+            .unwrap()
+            .save(out.join(format!("{name}.png")))
+            .unwrap();
+    }
 }
 
 #[test]

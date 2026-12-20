@@ -319,5 +319,13 @@
   "Absolute": "Absolu",
   "Same as pen": "Comme le stylet",
   "Each spot on the tablet is a spot on the screen, like the pen.": "Chaque point de la tablette correspond à un point de l'écran, comme avec le stylet.",
-  "Moves the pointer like a regular mouse. Lift the mouse off the tablet to reposition it.": "Déplace le pointeur comme une souris classique. Soulevez la souris de la tablette pour la repositionner."
+  "Moves the pointer like a regular mouse. Lift the mouse off the tablet to reposition it.": "Déplace le pointeur comme une souris classique. Soulevez la souris de la tablette pour la repositionner.",
+  "Two shortcuts to get started": "Deux raccourcis pour commencer",
+  "Turn on the ones you want. You can change them anytime on the Pen and ExpressKeys pages.": "Activez ceux que vous voulez. Vous pouvez les modifier à tout moment dans les pages Stylet et ExpressKeys.",
+  "Hold the button and drag the pen to scroll pages and move around the canvas, in any app.": "Maintenez le bouton et faites glisser le stylet pour faire défiler les pages et vous déplacer sur le canevas, dans n'importe quelle application.",
+  "Press it to switch the pen to mouse mode, for Wayland apps that do not detect the tablet but do work with a mouse. Press it again to go back to the pen.": "Appuyez dessus pour passer le stylet en mode souris, pour les applications Wayland qui ne détectent pas la tablette mais fonctionnent avec une souris. Appuyez de nouveau pour revenir au stylet.",
+  "Apply": "Appliquer",
+  "Not now": "Pas maintenant",
+  "Turn it on if you want it. You can change it anytime on the Pen page.": "Activez-le si vous le souhaitez. Vous pouvez le modifier à tout moment dans la page Stylet.",
+  "A shortcut to get started": "Un raccourci pour commencer"
 }

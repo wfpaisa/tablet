@@ -319,5 +319,13 @@
   "Absolute": "绝对",
   "Same as pen": "与笔相同",
   "Each spot on the tablet is a spot on the screen, like the pen.": "与笔一样，数位板上的每个点对应屏幕上的一个点。",
-  "Moves the pointer like a regular mouse. Lift the mouse off the tablet to reposition it.": "像普通鼠标一样移动指针。将鼠标从数位板上提起即可重新放置。"
+  "Moves the pointer like a regular mouse. Lift the mouse off the tablet to reposition it.": "像普通鼠标一样移动指针。将鼠标从数位板上提起即可重新放置。",
+  "Two shortcuts to get started": "两个入门快捷方式",
+  "Turn on the ones you want. You can change them anytime on the Pen and ExpressKeys pages.": "开启你需要的项目。之后可随时在“笔”和 ExpressKeys 页面中更改。",
+  "Hold the button and drag the pen to scroll pages and move around the canvas, in any app.": "按住按钮并拖动笔，即可在任何应用中滚动页面和移动画布。",
+  "Press it to switch the pen to mouse mode, for Wayland apps that do not detect the tablet but do work with a mouse. Press it again to go back to the pen.": "按下可将笔切换为鼠标模式，适用于无法识别数位板但可以使用鼠标的 Wayland 应用。再按一次即可切回笔。",
+  "Apply": "应用",
+  "Not now": "以后再说",
+  "Turn it on if you want it. You can change it anytime on the Pen page.": "如有需要请开启。之后可随时在“笔”页面中更改。",
+  "A shortcut to get started": "一个入门快捷方式"
 }

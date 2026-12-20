@@ -273,6 +273,53 @@ pub mod puck_layout {
     pub const CARD_BOTTOM: f32 = 18.0;
 }
 
+/// First-run modal: two option cards, each a picture beside its text.
+pub mod first_run_layout {
+    pub const WIDTH: f32 = 620.0;
+    pub const PAD: f32 = 28.0;
+    pub const TITLE_SIZE: f32 = 22.0;
+    pub const TITLE_HEIGHT: f32 = 38.0;
+    pub const INTRO_SIZE: f32 = 14.0;
+    pub const INTRO_GAP: f32 = 20.0;
+    pub const CARD_HEIGHT: f32 = 150.0;
+    pub const CARD_GAP: f32 = 14.0;
+    pub const CARD_PAD: f32 = 16.0;
+    pub const CARD_BORDER: f32 = 1.5;
+    pub const PICTURE_WIDTH: f32 = 170.0;
+    pub const SWITCH_WIDTH: f32 = 52.0;
+    pub const NAME_SIZE: f32 = 17.0;
+    pub const PLACE_TOP: f32 = 25.0;
+    pub const PLACE_SIZE: f32 = 13.0;
+    pub const HELP_TOP: f32 = 50.0;
+    pub const HELP_SIZE: f32 = 14.0;
+    pub const BUTTONS_GAP: f32 = 24.0;
+    pub const BUTTON_HEIGHT: f32 = 34.0;
+    pub const BUTTON_PAD: f32 = 18.0;
+    pub const BUTTON_GAP: f32 = 8.0;
+    pub const BUTTON_TEXT: f32 = 15.0;
+    pub const SHADOW_Y: i8 = 20;
+    pub const SHADOW_BLUR: u8 = 50;
+    /// Pen length as a share of the picture width, and its drop below centre.
+    pub const PEN_LENGTH: f32 = 0.9;
+    pub const PEN_DROP: f32 = 22.0;
+    pub const SPOT_RADIUS: f32 = 7.0;
+    pub const SPOT_STROKE: f32 = 1.5;
+    /// Leader from the lit button up to the Pan/Scroll arrows.
+    pub const LEAD: f32 = 22.0;
+    pub const ICON: f32 = 26.0;
+    pub const KEYS_TOP: f32 = 28.0;
+    pub const KEY_WIDTH: f32 = 30.0;
+    pub const KEY_HEIGHT: f32 = 16.0;
+    pub const KEY_GAP: f32 = 6.0;
+    pub const KEY_RADIUS: u8 = 8;
+    pub const MODES_TOP: f32 = 84.0;
+    /// Pen and mouse icons sit this far either side of the centre.
+    pub const MODES_GAP: f32 = 42.0;
+    pub const ARROW_INSET: f32 = 8.0;
+    pub const ARROW_SPREAD: f32 = 4.0;
+    pub const ARROW_HEAD: f32 = 4.0;
+}
+
 /// Dimensions from the original pen CSS.
 pub mod pen_layout {
     pub const STRIP_TOP: f32 = 144.0;
