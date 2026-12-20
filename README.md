@@ -148,8 +148,9 @@ models share the Wacom One tablet artwork and use the Intuos Pen illustration.
 Intuos Pro 2013 uses its ExpressKeys panel on the key configuration page.
 Intuos4 tablets have the same touch ring and ExpressKeys layout, so they
 share the Intuos Pro 2013 artwork and Grip Pen. The Intuos4 / Intuos Pro
-2013 mouse (puck) and its wheel work as a regular tablet mouse; its buttons
-are not configurable yet.
+2013 mouse (puck) has its own Mouse page: an action for each of its five
+buttons, absolute or relative tracking (with speed and acceleration) and its
+own screen, or the pen's.
 The 2015 Intuos (Draw, Art, Photo and Comic) has its own tablet and pen
 artwork; on the CTH models the finger touch can be turned off.
 

@@ -119,6 +119,80 @@ impl Default for RelativeSettings {
     fn default() -> Self { Self { speed: 4, acceleration: 4 } }
 }
 
+/// How the Intuos4 / Pro 2013 puck moves the pointer.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PuckMode {
+    /// The pointer goes where the puck is on the mapped area.
+    #[default]
+    Absolute,
+    /// Like a mouse: the pointer moves by the puck's travel, with GNOME-like
+    /// speed and acceleration.
+    Relative,
+}
+
+/// Which screen area the puck maps to in absolute mode.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PuckScreen {
+    /// The pen's mapping, Display toggle included.
+    #[default]
+    SameAsPen,
+    /// The whole desktop.
+    AllDisplays,
+    /// One monitor, by [`Display::id`].
+    Display(String),
+}
+
+/// Puck buttons in [`PuckSettings::buttons`] order, with their evdev codes:
+/// left, right, middle (wheel press), back (BTN_SIDE), forward (BTN_EXTRA).
+pub const PUCK_BUTTON_NAMES: [&str; PUCK_BUTTON_COUNT] = ["Left button", "Right button", "Wheel button", "Back button", "Forward button"];
+pub const PUCK_BUTTON_COUNT: usize = 5;
+
+/// The Intuos4 / Pro 2013 mouse (puck), independent of the pen.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PuckSettings {
+    pub mode: PuckMode,
+    pub relative: RelativeSettings,
+    pub screen: PuckScreen,
+    /// One action per button, in [`PUCK_BUTTON_NAMES`] order.
+    pub buttons: Vec<KeyAction>,
+}
+
+impl Default for PuckSettings {
+    fn default() -> Self {
+        Self {
+            mode: PuckMode::Absolute,
+            relative: RelativeSettings::default(),
+            screen: PuckScreen::SameAsPen,
+            buttons: puck_default_buttons(),
+        }
+    }
+}
+
+/// Each puck button does what its label says.
+pub fn puck_default_buttons() -> Vec<KeyAction> {
+    vec![KeyAction::LeftClick, KeyAction::RightClick, KeyAction::MiddleClick, KeyAction::Back, KeyAction::Forward]
+}
+
+impl PuckSettings {
+    /// The action of button `index`, the default one if the list is short.
+    pub fn button(&self, index: usize) -> KeyAction {
+        self.buttons.get(index).cloned().or_else(|| puck_default_buttons().get(index).cloned()).unwrap_or_default()
+    }
+
+    /// The pen's mapping with the puck's screen in place of the pen's.
+    pub fn mapping(&self, pen: &MappingSettings) -> Option<MappingSettings> {
+        let display = match &self.screen {
+            PuckScreen::SameAsPen => return None,
+            PuckScreen::AllDisplays => None,
+            PuckScreen::Display(id) => Some(id.clone()),
+        };
+        Some(MappingSettings { display, screen_portion: None, ..pen.clone() })
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PrecisionSettings {
@@ -698,6 +772,11 @@ pub fn has_touch_ring(product: u16) -> bool {
     intuos_pro_2013(product)
 }
 
+/// Tablets that take the Intuos4 / Pro 2013 mouse (puck).
+pub fn has_puck(product: u16) -> bool {
+    intuos_pro_2013(product)
+}
+
 /// Pad button code offset of ExpressKey 1, counted from BTN_0.
 pub fn first_express_key(product: u16) -> u16 {
     u16::from(intuos_pro_2013(product))
@@ -735,6 +814,7 @@ pub struct Config {
     pub touch_ring: Vec<RingAction>,
     pub gestures: GestureSettings,
     pub shortcuts: ShortcutSettings,
+    pub puck: PuckSettings,
 }
 
 /// Finger input of a touch display (Wacom One 13 touch).
@@ -825,6 +905,7 @@ impl Default for Config {
             touch_ring: vec![RingAction::Scroll, RingAction::Zoom, RingAction::BrushSize, RingAction::Rotate],
             gestures: GestureSettings::default(),
             shortcuts: ShortcutSettings::default(),
+            puck: PuckSettings::default(),
         }
     }
 }
@@ -1021,6 +1102,28 @@ mod tests {
         assert_eq!(serde_json::from_str::<Config>(&json).unwrap(), config);
         for product in [0x0314, 0x0315, 0x0317] { assert!(has_touch_ring(product)); }
         assert!(!has_touch_ring(0x0374));
+    }
+
+    #[test]
+    fn puck_settings_default_and_round_trip() {
+        let config: Config = serde_json::from_str(r#"{"pen":{}}"#).unwrap();
+        assert_eq!(config.puck, PuckSettings::default());
+        assert_eq!(config.puck.button(4), KeyAction::Forward);
+        assert!(config.puck.mapping(&config.mapping).is_none());
+        let mut config = config;
+        config.puck.mode = PuckMode::Relative;
+        config.puck.screen = PuckScreen::Display("DEL|U2723QE|1".into());
+        config.puck.buttons = vec![KeyAction::Keystroke { keys: vec!["KEY_LEFTCTRL".into(), "KEY_Z".into()], label: "Undo".into() }];
+        let json = serde_json::to_string(&config).unwrap();
+        assert!(json.contains(r#""screen":{"display":"DEL|U2723QE|1"}"#), "{json}");
+        let back: Config = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, config);
+        // A short list falls back to each button's own click.
+        assert_eq!(back.puck.button(1), KeyAction::RightClick);
+        config.mapping.screen_portion = Some(Rect { x: 0.1, y: 0.1, w: 0.5, h: 0.5 });
+        let mapping = back.puck.mapping(&config.mapping).unwrap();
+        assert_eq!((mapping.display.as_deref(), mapping.screen_portion), (Some("DEL|U2723QE|1"), None));
+        assert!(has_puck(0x00b9) && has_puck(0x0314) && !has_puck(0x0374) && !has_puck(0x0357));
     }
 
     #[test]

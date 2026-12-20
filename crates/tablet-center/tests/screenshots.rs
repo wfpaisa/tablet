@@ -230,6 +230,7 @@ fn devices_screenshots() {
         ("classic-dark-devices-touchring-pth451", 0x0314, 8, None),
         ("classic-dark-devices-overview-ptk640", 0x00b9, 6, None),
         ("classic-dark-devices-expresskeys-ptk640", 0x00b9, 1, None),
+        ("classic-dark-devices-mouse-ptk640", 0x00b9, 9, None),
         ("classic-dark-devices-overview-cth490", 0x033c, 6, None),
         ("classic-dark-devices-expresskeys-cth490", 0x033c, 1, None),
         ("classic-dark-devices-pen-cth490", 0x033c, 0, None),
@@ -262,6 +263,23 @@ fn devices_screenshots() {
             .save(out.join(format!("{name}.png")))
             .unwrap();
     }
+    // Mouse page with relative tracking and a button's actions open.
+    let mut app = tablet_center::App::simulated();
+    app.page = 9;
+    app.config.puck.mode = tablet_config::PuckMode::Relative;
+    app.devices.selected = Some(tablet_center::classic::devices::PUCK_FIRST + 2);
+    if let Some(device) = app.status.device.as_mut() {
+        device.product = 0x00b9;
+    }
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1100., 720.))
+        .wgpu()
+        .build_ui_state(|ui, app: &mut tablet_center::App| app.show(ui), app);
+    h.run_steps(8);
+    h.render()
+        .unwrap()
+        .save(out.join("classic-dark-devices-mouse-ptk640-actions.png"))
+        .unwrap();
     // First-run modal over the pen page: keys and keyless tablets, and Spanish.
     for (name, product, language) in [
         ("classic-dark-first-run", 0x0374, "en"),

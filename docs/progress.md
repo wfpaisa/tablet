@@ -780,3 +780,21 @@ Pendiente: después de instalar hay que reiniciar la app a mano.
   Pan/Scroll.
 - Capturas: `classic-dark-first-run`, `-dtc121` y `-es`. No hay referencia
   HTML para este modal.
+
+## Mouse (puck) de Intuos4 / Intuos Pro 2013 (issue #4)
+
+- `tablet-config` añade `PuckSettings`: modo absoluto o relativo (con
+  velocidad y aceleración propias), pantalla propia o la del lápiz, y una
+  acción para cada uno de los 5 botones. Por defecto: absoluto, misma
+  pantalla que el lápiz y clic, clic derecho, clic central, Atrás y Adelante.
+- `tabletd` mueve la lógica del puck a `puck.rs`. Ya no sigue el modo
+  relativo del lápiz, filtra el rebote del encoder de la rueda (40 ms) y
+  aplica su propio mapeo de pantalla. Los tests reproducen la grabación
+  real de un PTK-640 (`testdata/ptk640-puck.events`).
+- La página «Mouse» solo aparece en modelos con puck. Usa el mismo panel de
+  acciones que el lápiz, sin las acciones de presión ni los gestos de lápiz.
+  Capturas nuevas: `classic-dark-devices-mouse-ptk640` y `-actions`. No hay
+  referencia HTML para esta página.
+- Pendiente: probar con el puck físico (falta una grabación con el botón de
+  la rueda y con el puck levantado de la tableta) y las etiquetas OLED de
+  las ExpressKeys.
