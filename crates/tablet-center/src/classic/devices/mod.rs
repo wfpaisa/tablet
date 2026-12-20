@@ -21,18 +21,28 @@ mod actions;
 mod apps;
 mod mapping;
 mod overview;
+mod puck;
 
 use about::*;
 pub use actions::*;
 pub(crate) use apps::*;
 use mapping::*;
 use overview::*;
+use puck::*;
 /// `State::selected` for pen controls; ExpressKeys use 0..count (up to 8).
 pub const PEN_UPPER: usize = 100;
 pub const PEN_LOWER: usize = 101;
 pub const PEN_TIP: usize = 102;
 pub fn is_pen(index: usize) -> bool {
-    index >= PEN_UPPER
+    (PEN_UPPER..=PEN_TIP).contains(&index)
+}
+/// `State::selected` of puck button 0; the others follow.
+pub const PUCK_FIRST: usize = 200;
+/// The puck button (0..5) a `State::selected` value stands for.
+pub fn puck_button(index: usize) -> Option<usize> {
+    index
+        .checked_sub(PUCK_FIRST)
+        .filter(|b| *b < tablet_config::PUCK_BUTTON_COUNT)
 }
 /// Icon art loaded in the background, by `Icon=` value.
 type LoadedIcons = Vec<(String, Option<crate::system::IconData>)>;
@@ -47,6 +57,7 @@ pub struct State {
     pub toggled_groups: std::collections::BTreeSet<usize>,
     pub action_scroll: f32,
     mapping_scroll: f32,
+    puck_scroll: f32,
     pub action_dialog: Option<String>,
     pub command: String,
     pub modifiers: [bool; 4],
@@ -423,8 +434,9 @@ pub fn show(
     let before = c.clone();
     let h = crate::widgets::view(ui).bottom();
     let w = crate::widgets::view(ui).right();
-    // ExpressKeys edits its keys in the right-hand panel, like the pen page.
-    s.panel_right = page == 1;
+    // ExpressKeys and the mouse edit their buttons in the right-hand panel,
+    // like the pen page.
+    s.panel_right = page == 1 || page == 9;
     s.panel_keys = page == 1;
     match page {
         1 => {
@@ -520,6 +532,7 @@ pub fn show(
             }
         }
         8 => touch_ring(ui, l, c, status, s),
+        9 => puck(ui, l, c, status, s),
         2 => mapping(ui, l, c, status, &mut s.mapping_scroll),
         3 => {
             let scale = (h * d::TOGGLE_HEIGHT_VH / d::PX_300).min(1.);

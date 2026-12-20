@@ -151,5 +151,17 @@
   "Installing…": "Installing…",
   "Version {version} is available": "Version {version} is available",
   "Tablet Center is up to date": "Tablet Center is up to date",
-  "Update installed. Restart Tablet Center to use it.": "Update installed. Restart Tablet Center to use it."
+  "Update installed. Restart Tablet Center to use it.": "Update installed. Restart Tablet Center to use it.",
+  "Left button": "Left button",
+  "Right button": "Right button",
+  "Wheel button": "Wheel button",
+  "Back button": "Back button",
+  "Forward button": "Forward button",
+  "Buttons": "Buttons",
+  "Tracking": "Tracking",
+  "Screen": "Screen",
+  "Absolute": "Absolute",
+  "Same as pen": "Same as pen",
+  "Each spot on the tablet is a spot on the screen, like the pen.": "Each spot on the tablet is a spot on the screen, like the pen.",
+  "Moves the pointer like a regular mouse. Lift the mouse off the tablet to reposition it.": "Moves the pointer like a regular mouse. Lift the mouse off the tablet to reposition it."
 }

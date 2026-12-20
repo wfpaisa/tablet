@@ -307,5 +307,17 @@
   "Installing…": "Wird installiert…",
   "Version {version} is available": "Version {version} ist verfügbar",
   "Tablet Center is up to date": "Tablet Center ist aktuell",
-  "Update installed. Restart Tablet Center to use it.": "Update installiert. Starte Tablet Center neu, um es zu verwenden."
+  "Update installed. Restart Tablet Center to use it.": "Update installiert. Starte Tablet Center neu, um es zu verwenden.",
+  "Left button": "Linke Taste",
+  "Right button": "Rechte Taste",
+  "Wheel button": "Radtaste",
+  "Back button": "Zurück-Taste",
+  "Forward button": "Vorwärts-Taste",
+  "Buttons": "Tasten",
+  "Tracking": "Verfolgung",
+  "Screen": "Bildschirm",
+  "Absolute": "Absolut",
+  "Same as pen": "Wie der Stift",
+  "Each spot on the tablet is a spot on the screen, like the pen.": "Jeder Punkt auf dem Tablett entspricht einem Punkt auf dem Bildschirm, wie beim Stift.",
+  "Moves the pointer like a regular mouse. Lift the mouse off the tablet to reposition it.": "Bewegt den Zeiger wie eine normale Maus. Heben Sie die Maus vom Tablett ab, um sie neu anzusetzen."
 }

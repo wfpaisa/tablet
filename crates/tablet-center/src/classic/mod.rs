@@ -249,6 +249,9 @@ pub fn sidebar(
     if device.is_some_and(|d| tablet_config::has_touch_ring(d.product)) {
         items.push((8, 6, "Touch Ring"));
     }
+    if device.is_some_and(|d| tablet_config::has_puck(d.product)) {
+        items.push((9, 8, "Mouse"));
+    }
     if touch {
         items.push((5, 7, "Touch"));
     }

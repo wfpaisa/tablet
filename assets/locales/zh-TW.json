@@ -307,5 +307,17 @@
   "Installing…": "正在安裝…",
   "Version {version} is available": "版本 {version} 可用",
   "Tablet Center is up to date": "Tablet Center 已是最新版本",
-  "Update installed. Restart Tablet Center to use it.": "更新已安裝。請重新啟動 Tablet Center。"
+  "Update installed. Restart Tablet Center to use it.": "更新已安裝。請重新啟動 Tablet Center。",
+  "Left button": "左鍵",
+  "Right button": "右鍵",
+  "Wheel button": "滾輪鍵",
+  "Back button": "上一頁鍵",
+  "Forward button": "下一頁鍵",
+  "Buttons": "按鍵",
+  "Tracking": "追蹤",
+  "Screen": "螢幕",
+  "Absolute": "絕對",
+  "Same as pen": "與筆相同",
+  "Each spot on the tablet is a spot on the screen, like the pen.": "與筆一樣，繪圖板上的每個點對應螢幕上的一個點。",
+  "Moves the pointer like a regular mouse. Lift the mouse off the tablet to reposition it.": "像一般滑鼠一樣移動指標。將滑鼠從繪圖板上提起即可重新放置。"
 }

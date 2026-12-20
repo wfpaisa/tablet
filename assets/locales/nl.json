@@ -307,5 +307,17 @@
   "Installing…": "Installeren…",
   "Version {version} is available": "Versie {version} is beschikbaar",
   "Tablet Center is up to date": "Tablet Center is up-to-date",
-  "Update installed. Restart Tablet Center to use it.": "Update geïnstalleerd. Start Tablet Center opnieuw om hem te gebruiken."
+  "Update installed. Restart Tablet Center to use it.": "Update geïnstalleerd. Start Tablet Center opnieuw om hem te gebruiken.",
+  "Left button": "Linkerknop",
+  "Right button": "Rechterknop",
+  "Wheel button": "Wielknop",
+  "Back button": "Terug-knop",
+  "Forward button": "Vooruit-knop",
+  "Buttons": "Knoppen",
+  "Tracking": "Tracking",
+  "Screen": "Scherm",
+  "Absolute": "Absoluut",
+  "Same as pen": "Zelfde als pen",
+  "Each spot on the tablet is a spot on the screen, like the pen.": "Elk punt op het tablet is een punt op het scherm, net als bij de pen.",
+  "Moves the pointer like a regular mouse. Lift the mouse off the tablet to reposition it.": "Beweegt de aanwijzer als een gewone muis. Til de muis van het tablet om hem te verplaatsen."
 }

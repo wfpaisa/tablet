@@ -307,5 +307,17 @@
   "Installing…": "Instalowanie…",
   "Version {version} is available": "Dostępna jest wersja {version}",
   "Tablet Center is up to date": "Tablet Center jest aktualny",
-  "Update installed. Restart Tablet Center to use it.": "Aktualizacja zainstalowana. Uruchom ponownie Tablet Center, aby jej użyć."
+  "Update installed. Restart Tablet Center to use it.": "Aktualizacja zainstalowana. Uruchom ponownie Tablet Center, aby jej użyć.",
+  "Left button": "Lewy przycisk",
+  "Right button": "Prawy przycisk",
+  "Wheel button": "Przycisk kółka",
+  "Back button": "Przycisk Wstecz",
+  "Forward button": "Przycisk Dalej",
+  "Buttons": "Przyciski",
+  "Tracking": "Śledzenie",
+  "Screen": "Ekran",
+  "Absolute": "Bezwzględny",
+  "Same as pen": "Jak pióro",
+  "Each spot on the tablet is a spot on the screen, like the pen.": "Każdy punkt tabletu to punkt na ekranie, jak w przypadku pióra.",
+  "Moves the pointer like a regular mouse. Lift the mouse off the tablet to reposition it.": "Przesuwa wskaźnik jak zwykła mysz. Unieś mysz z tabletu, aby ją przestawić."
 }

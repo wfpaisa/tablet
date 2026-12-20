@@ -8,6 +8,7 @@ mod mice;
 mod pad;
 mod pan;
 mod pen;
+mod puck;
 mod shell;
 
 use evdev::{uinput::VirtualDevice, EventType, InputEvent, KeyCode, SynchronizationCode};
@@ -437,8 +438,10 @@ fn pump(
     let mut generation = shared.generation.load(Ordering::Acquire);
     let mut processor = pen::PenProcessor::new(effective_config(shared), geometry);
     processor.set_double_click_time(Duration::from_millis(shared.double_click_ms.load(Ordering::Acquire)));
+    // The pen's mapping, then the puck's (the same unless it has its own screen).
     let new_mapping = || {
-        let mut settings = shared.config.read().unwrap().mapping.clone();
+        let config = shared.config.read().unwrap();
+        let mut settings = config.mapping.clone();
         let displays = shared.displays.lock().unwrap();
         if let Some(display) = shared.display_override.lock().unwrap().clone() {
             settings.display = display;
@@ -446,19 +449,21 @@ fn pump(
             // A pen display draws on its own screen unless told otherwise.
             settings.display = tablet_config::own_screen(&displays).map(|d| d.id.clone());
         }
-        mapping::Mapping::new(&settings, &displays, tablet)
+        let pen = mapping::Mapping::new(&settings, &displays, tablet);
+        let puck = config.puck.mapping(&config.mapping).map_or(pen, |s| mapping::Mapping::new(&s, &displays, tablet));
+        (pen, puck)
     };
     let mut map = new_mapping();
-    processor.set_mapping(map);
+    processor.set_mapping(map.0);
     // ExpressKeys can switch mode before the next physical pen report.
-    let mut refresh = |processor: &mut pen::PenProcessor, map: &mut mapping::Mapping| {
+    let mut refresh = |processor: &mut pen::PenProcessor, map: &mut (mapping::Mapping, mapping::Mapping)| {
         let current = shared.generation.load(Ordering::Acquire);
         if current != generation {
             generation = current;
             processor.set_config(effective_config(shared));
             processor.set_double_click_time(Duration::from_millis(shared.double_click_ms.load(Ordering::Acquire)));
             *map = new_mapping();
-            processor.set_mapping(*map);
+            processor.set_mapping(map.0);
         }
     };
     let mut frame = Vec::new();
@@ -524,9 +529,10 @@ fn pump(
             let tick = processor.tick(dt, pad_gesture());
             out.mouse.extend(tick.mouse);
             out.keyboard.extend(tick.keyboard);
-            remap(&map, &mut out.pen);
+            remap(&map.0, &mut out.pen);
             remember_position(shared, &out.pen);
-            out.mouse.iter_mut().for_each(|batch| remap(&map, batch));
+            let mouse_map = if out.puck { &map.1 } else { &map.0 };
+            out.mouse.iter_mut().for_each(|batch| remap(mouse_map, batch));
             // A held button may just have become a middle-button drag.
             let state = processor.state();
             let hovering = state.in_proximity && !processor.mouse_mode();
@@ -554,7 +560,7 @@ fn pump(
             show_mode_change(shared, previous_mode, &mut processor);
             shared.relative_mode.store(processor.relative_mode(), Ordering::Release);
             shared.mouse_mode.store(processor.mouse_mode(), Ordering::Release);
-            remap(&map, &mut out.pen);
+            remap(&map.0, &mut out.pen);
             let was_near = shared.pen.lock().unwrap().in_proximity;
             remember_position(shared, &out.pen);
             if !out.pen.is_empty() {
@@ -572,7 +578,8 @@ fn pump(
             if let Some(shortcut) = out.shortcut {
                 show_shortcut(shared, shortcut, false);
             }
-            out.mouse.iter_mut().for_each(|batch| remap(&map, batch));
+            let mouse_map = if out.puck { &map.1 } else { &map.0 };
+            out.mouse.iter_mut().for_each(|batch| remap(mouse_map, batch));
             let state = processor.state();
             let hovering = state.in_proximity && !processor.mouse_mode();
             pen_gives_way(shared, &mut out, hovering, state.tip_down && !state.panning);

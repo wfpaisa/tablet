@@ -307,5 +307,17 @@
   "Installing…": "Yükleniyor…",
   "Version {version} is available": "{version} sürümü mevcut",
   "Tablet Center is up to date": "Tablet Center güncel",
-  "Update installed. Restart Tablet Center to use it.": "Güncelleme yüklendi. Kullanmak için Tablet Center’ı yeniden başlatın."
+  "Update installed. Restart Tablet Center to use it.": "Güncelleme yüklendi. Kullanmak için Tablet Center’ı yeniden başlatın.",
+  "Left button": "Sol düğme",
+  "Right button": "Sağ düğme",
+  "Wheel button": "Tekerlek düğmesi",
+  "Back button": "Geri düğmesi",
+  "Forward button": "İleri düğmesi",
+  "Buttons": "Düğmeler",
+  "Tracking": "İzleme",
+  "Screen": "Ekran",
+  "Absolute": "Mutlak",
+  "Same as pen": "Kalemle aynı",
+  "Each spot on the tablet is a spot on the screen, like the pen.": "Tabletteki her nokta, kalemde olduğu gibi ekrandaki bir noktadır.",
+  "Moves the pointer like a regular mouse. Lift the mouse off the tablet to reposition it.": "İşaretçiyi normal bir fare gibi hareket ettirir. Yeniden konumlandırmak için fareyi tabletten kaldırın."
 }
