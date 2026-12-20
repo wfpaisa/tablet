@@ -659,7 +659,7 @@ fn link_button(ui: &mut Ui, r: egui::Rect, label: &str) -> bool {
     response.clicked()
 }
 
-pub(super) fn draw_switch(
+pub(crate) fn draw_switch(
     ui: &Ui,
     x: f32,
     y: f32,

@@ -307,5 +307,13 @@
   "Installing…": "インストール中…",
   "Version {version} is available": "バージョン {version} を利用できます",
   "Tablet Center is up to date": "Tablet Center は最新です",
-  "Update installed. Restart Tablet Center to use it.": "アップデートをインストールしました。Tablet Center を再起動してください。"
+  "Update installed. Restart Tablet Center to use it.": "アップデートをインストールしました。Tablet Center を再起動してください。",
+  "Two shortcuts to get started": "はじめに便利な2つのショートカット",
+  "Turn on the ones you want. You can change them anytime on the Pen and ExpressKeys pages.": "使いたいものをオンにしてください。ペンと ExpressKeys のページでいつでも変更できます。",
+  "Hold the button and drag the pen to scroll pages and move around the canvas, in any app.": "ボタンを押したままペンをドラッグすると、どのアプリでもページのスクロールやキャンバスの移動ができます。",
+  "Press it to switch the pen to mouse mode, for Wayland apps that do not detect the tablet but do work with a mouse. Press it again to go back to the pen.": "押すとペンがマウスモードに切り替わります。タブレットを認識しないがマウスは使える Wayland アプリ向けです。もう一度押すとペンに戻ります。",
+  "Apply": "適用",
+  "Not now": "後で",
+  "Turn it on if you want it. You can change it anytime on the Pen page.": "必要ならオンにしてください。ペンのページでいつでも変更できます。",
+  "A shortcut to get started": "はじめに便利なショートカット"
 }

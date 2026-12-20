@@ -307,5 +307,13 @@
   "Installing…": "설치 중…",
   "Version {version} is available": "버전 {version}을(를) 사용할 수 있습니다",
   "Tablet Center is up to date": "Tablet Center가 최신 상태입니다",
-  "Update installed. Restart Tablet Center to use it.": "업데이트를 설치했습니다. Tablet Center를 다시 시작하세요."
+  "Update installed. Restart Tablet Center to use it.": "업데이트를 설치했습니다. Tablet Center를 다시 시작하세요.",
+  "Two shortcuts to get started": "시작을 위한 두 가지 단축키",
+  "Turn on the ones you want. You can change them anytime on the Pen and ExpressKeys pages.": "원하는 항목을 켜세요. 펜 및 ExpressKeys 페이지에서 언제든지 바꿀 수 있습니다.",
+  "Hold the button and drag the pen to scroll pages and move around the canvas, in any app.": "버튼을 누른 채 펜을 끌면 어떤 앱에서든 페이지를 스크롤하고 캔버스를 이동할 수 있습니다.",
+  "Press it to switch the pen to mouse mode, for Wayland apps that do not detect the tablet but do work with a mouse. Press it again to go back to the pen.": "누르면 펜이 마우스 모드로 바뀝니다. 태블릿은 인식하지 못하지만 마우스는 되는 Wayland 앱에 유용합니다. 다시 누르면 펜으로 돌아갑니다.",
+  "Apply": "적용",
+  "Not now": "나중에",
+  "Turn it on if you want it. You can change it anytime on the Pen page.": "원하면 켜세요. 펜 페이지에서 언제든지 바꿀 수 있습니다.",
+  "A shortcut to get started": "시작을 위한 단축키"
 }

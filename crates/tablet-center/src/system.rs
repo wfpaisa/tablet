@@ -312,6 +312,16 @@ pub fn set_update_check_enabled(enabled: bool) -> std::io::Result<()> {
     set_flag("no-update-check", !enabled)
 }
 
+/// First launch: no config yet and the first-run modal not yet answered.
+/// Existing users keep their settings and never see it.
+pub fn first_run_pending() -> bool {
+    !flag("first-run-done") && !tablet_config::config_path().is_file()
+}
+
+pub fn finish_first_run() -> std::io::Result<()> {
+    set_flag("first-run-done", true)
+}
+
 fn flag(name: &str) -> bool {
     tablet_config::config_path().with_file_name(name).is_file()
 }

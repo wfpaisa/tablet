@@ -765,3 +765,18 @@ Pendiente: después de instalar hay que reiniciar la app a mano.
 - Pendiente validar el gesto y el guardado de la geometría en una sesión
   de escritorio con tableta física.
 - Verificados just fix, just check, just screens, just compare y just build.
+
+## Primer arranque: Pan/Scroll y cambiar lápiz/mouse
+
+- La primera vez que se abre la app (sin `config.json` y sin la marca
+  `first-run-done`) y hay una tableta conectada, un modal ofrece Mover y
+  desplazar en el botón superior del lápiz y Cambiar lápiz/mouse en la
+  ExpressKey 1, con un dibujo de cada uno y cómo se usa. Ambos vienen
+  activados. «Aplicar» los guarda; si se apaga Pan/Scroll, el botón
+  superior queda en clic central. «Ahora no» y Escape dejan la
+  configuración como está. Las instalaciones que ya tienen configuración
+  no lo ven.
+- En tabletas sin ExpressKeys (Wacom One, One by Wacom) solo se ofrece
+  Pan/Scroll.
+- Capturas: `classic-dark-first-run`, `-dtc121` y `-es`. No hay referencia
+  HTML para este modal.
