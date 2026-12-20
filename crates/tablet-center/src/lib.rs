@@ -27,6 +27,8 @@ pub struct App {
     pub shortcuts: classic::shortcuts::State,
     pub error: Option<String>,
     pub settings: classic::settings::State,
+    /// First-run modal, until the user answers it.
+    pub first_run: Option<classic::first_run::State>,
     worker: Option<daemon::Worker>,
     installed: bool,
     fitted: bool,
@@ -85,6 +87,7 @@ impl App {
             shortcuts: Default::default(),
             error: None,
             settings: Default::default(),
+            first_run: None,
             worker: None,
             installed: false,
             fitted: false,
@@ -105,6 +108,7 @@ impl App {
         app.settings.native = true;
         app.shortcuts.actions.native = true;
         app.page = 6;
+        app.first_run = system::first_run_pending().then(Default::default);
         app.config = tablet_config::load();
         app.worker = Some(daemon::Worker::start(
             ctx.clone(),
@@ -417,6 +421,18 @@ impl App {
                 ui.ctx().request_repaint();
             }
             self.pages(&mut page, old_page);
+        }
+        // Asked once a tablet is connected, so the choices fit its buttons.
+        if let (Some(state), Some(device)) = (&mut self.first_run, &self.status.device) {
+            let product = device.product;
+            if classic::first_run::show(ui, &self.locale, &mut self.config, state, product) {
+                self.first_run = None;
+                if self.worker.is_some() {
+                    if let Err(error) = system::finish_first_run() {
+                        eprintln!("Could not save the first-run answer: {error}");
+                    }
+                }
+            }
         }
         if let Some(worker) = &mut self.worker {
             let language_changed = self.shell_language != self.settings.language;

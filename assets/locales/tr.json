@@ -307,5 +307,13 @@
   "Installing…": "Yükleniyor…",
   "Version {version} is available": "{version} sürümü mevcut",
   "Tablet Center is up to date": "Tablet Center güncel",
-  "Update installed. Restart Tablet Center to use it.": "Güncelleme yüklendi. Kullanmak için Tablet Center’ı yeniden başlatın."
+  "Update installed. Restart Tablet Center to use it.": "Güncelleme yüklendi. Kullanmak için Tablet Center’ı yeniden başlatın.",
+  "Two shortcuts to get started": "Başlamak için iki kısayol",
+  "Turn on the ones you want. You can change them anytime on the Pen and ExpressKeys pages.": "İstediklerinizi açın. Bunları Kalem ve ExpressKeys sayfalarından istediğiniz zaman değiştirebilirsiniz.",
+  "Hold the button and drag the pen to scroll pages and move around the canvas, in any app.": "Düğmeyi basılı tutup kalemi sürükleyerek her uygulamada sayfaları kaydırın ve tuvalde gezinin.",
+  "Press it to switch the pen to mouse mode, for Wayland apps that do not detect the tablet but do work with a mouse. Press it again to go back to the pen.": "Kalemi fare moduna geçirmek için basın; tableti algılamayan ama fareyle çalışan Wayland uygulamaları için. Kaleme dönmek için tekrar basın.",
+  "Apply": "Uygula",
+  "Not now": "Şimdi değil",
+  "Turn it on if you want it. You can change it anytime on the Pen page.": "İsterseniz açın. Kalem sayfasından istediğiniz zaman değiştirebilirsiniz.",
+  "A shortcut to get started": "Başlamak için bir kısayol"
 }

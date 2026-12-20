@@ -307,5 +307,13 @@
   "Installing…": "正在安裝…",
   "Version {version} is available": "版本 {version} 可用",
   "Tablet Center is up to date": "Tablet Center 已是最新版本",
-  "Update installed. Restart Tablet Center to use it.": "更新已安裝。請重新啟動 Tablet Center。"
+  "Update installed. Restart Tablet Center to use it.": "更新已安裝。請重新啟動 Tablet Center。",
+  "Two shortcuts to get started": "兩個入門快捷鍵",
+  "Turn on the ones you want. You can change them anytime on the Pen and ExpressKeys pages.": "開啟你需要的項目。之後可隨時在「筆」和 ExpressKeys 頁面中變更。",
+  "Hold the button and drag the pen to scroll pages and move around the canvas, in any app.": "按住按鈕並拖曳筆，即可在任何應用程式中捲動頁面和移動畫布。",
+  "Press it to switch the pen to mouse mode, for Wayland apps that do not detect the tablet but do work with a mouse. Press it again to go back to the pen.": "按下可將筆切換為滑鼠模式，適用於無法辨識繪圖板但可使用滑鼠的 Wayland 應用程式。再按一次即可切回筆。",
+  "Apply": "套用",
+  "Not now": "稍後再說",
+  "Turn it on if you want it. You can change it anytime on the Pen page.": "如有需要請開啟。之後可隨時在「筆」頁面中變更。",
+  "A shortcut to get started": "一個入門快捷鍵"
 }

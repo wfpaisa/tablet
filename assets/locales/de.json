@@ -307,5 +307,13 @@
   "Installing…": "Wird installiert…",
   "Version {version} is available": "Version {version} ist verfügbar",
   "Tablet Center is up to date": "Tablet Center ist aktuell",
-  "Update installed. Restart Tablet Center to use it.": "Update installiert. Starte Tablet Center neu, um es zu verwenden."
+  "Update installed. Restart Tablet Center to use it.": "Update installiert. Starte Tablet Center neu, um es zu verwenden.",
+  "Two shortcuts to get started": "Zwei Kurzbefehle für den Start",
+  "Turn on the ones you want. You can change them anytime on the Pen and ExpressKeys pages.": "Aktivieren Sie die gewünschten. Sie können sie jederzeit auf den Seiten Stift und ExpressKeys ändern.",
+  "Hold the button and drag the pen to scroll pages and move around the canvas, in any app.": "Halten Sie die Taste gedrückt und ziehen Sie den Stift, um Seiten zu scrollen und sich auf der Zeichenfläche zu bewegen, in jeder App.",
+  "Press it to switch the pen to mouse mode, for Wayland apps that do not detect the tablet but do work with a mouse. Press it again to go back to the pen.": "Drücken Sie sie, um den Stift in den Mausmodus zu schalten, für Wayland-Apps, die das Tablett nicht erkennen, aber mit einer Maus funktionieren. Erneut drücken, um zum Stift zurückzukehren.",
+  "Apply": "Übernehmen",
+  "Not now": "Nicht jetzt",
+  "Turn it on if you want it. You can change it anytime on the Pen page.": "Aktivieren Sie es, wenn Sie möchten. Sie können es jederzeit auf der Seite Stift ändern.",
+  "A shortcut to get started": "Ein Kurzbefehl für den Start"
 }

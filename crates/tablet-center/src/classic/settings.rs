@@ -1258,7 +1258,12 @@ pub(super) fn shadow(ui: &Ui, r: egui::Rect, radius: u8, y: i8, blur: u8, color:
         .as_shape(r, radius),
     );
 }
-fn modal_button(ui: &mut Ui, r: egui::Rect, label: &str, primary: bool) -> egui::Response {
+pub(crate) fn modal_button(
+    ui: &mut Ui,
+    r: egui::Rect,
+    label: &str,
+    primary: bool,
+) -> egui::Response {
     let response = click(ui, r, ("modal", label), label);
     ui.painter().rect_filled(
         r,
