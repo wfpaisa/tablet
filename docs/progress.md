@@ -780,3 +780,11 @@ Pendiente: después de instalar hay que reiniciar la app a mano.
   Pan/Scroll.
 - Capturas: `classic-dark-first-run`, `-dtc121` y `-es`. No hay referencia
   HTML para este modal.
+
+## Clic derecho o central sin salto
+
+- Con «Clic derecho; mantén presionado para clic central», el cursor espera
+  en el punto donde se pulsó el botón hasta que se decide el clic. El
+  arrastre central arranca ahí y sigue al lápiz con ese desfase; al soltar,
+  el cursor vuelve bajo el lápiz con el siguiente movimiento.
+- Probado con una Intuos S física.

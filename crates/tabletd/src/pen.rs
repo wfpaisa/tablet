@@ -88,6 +88,10 @@ pub struct PenProcessor {
     buttons_down: (bool, bool),
     upper: Held,
     lower: Held,
+    /// Added to the pen's position while a right-or-middle drag lasts, so
+    /// the cursor carries on from where the button was pressed instead of
+    /// jumping to the pen; see [`Self::cursor`].
+    drag_offset: (i32, i32),
     /// A gesture is active while a side button or an ExpressKey holds it;
     /// the side button wins if both do.
     side_gesture: Option<Gesture>,
@@ -192,6 +196,7 @@ impl PenProcessor {
             buttons_down: (false, false),
             upper: Held::Nothing,
             lower: Held::Nothing,
+            drag_offset: (0, 0),
             side_gesture: None,
             pad_gesture: None,
             stick: None,
@@ -289,7 +294,7 @@ impl PenProcessor {
         self.pressure_active = pressure;
         let precision = self.pad_effects & 2 != 0 || self.extra.iter().any(|h| matches!(h, crate::pad::Held::Precision));
         if precision != self.precision_anchor.is_some() {
-            self.precision_anchor = precision.then_some((self.x, self.y));
+            self.precision_anchor = precision.then_some(self.cursor());
             out.precision = Some(precision);
         }
     }
@@ -471,7 +476,7 @@ impl PenProcessor {
         self.release_ctrl_unless_zooming(&mut out);
         if !self.panning() && (moved || was_panning || self.assisted_touch.is_some() || out.precision == Some(false)) {
             // Keep raw samples intact and filter through the release frame.
-            let mut point = (self.x, self.y);
+            let mut point = self.cursor();
             if let (Some(origin), Some(map)) = (self.click_origin, self.mapping) {
                 let radius = f64::from(self.config.pen.click_stabilization_px.min(20));
                 let scaled = |(x, y): (i32, i32)| {
@@ -508,7 +513,7 @@ impl PenProcessor {
             if self.relative_mode() {
                 self.relative_pending = Some((0.0, 0.0));
             } else if self.mapping.is_some() {
-                self.click_origin = Some((self.x, self.y));
+                self.click_origin = Some(self.cursor());
             }
         }
         if self.panning() {
@@ -554,6 +559,7 @@ impl PenProcessor {
             self.click_origin = None;
             self.relative_pending = None;
         }
+        self.end_drag_offset();
         out
     }
 
@@ -569,7 +575,7 @@ impl PenProcessor {
         let relative = self.config.pen.mode == PenMode::Relative;
         // Like a mouse: the hovering pen moves the cursor; leaving proximity
         // and coming back elsewhere does not.
-        let tracking = relative && self.in_proximity && !self.panning();
+        let tracking = relative && self.in_proximity && !self.panning() && !self.hold_pending();
         let mut frame = self.relative_motion(tracking);
         for ev in std::mem::take(&mut out.pen) {
             match (ev.event_type(), ev.code()) {
@@ -692,8 +698,9 @@ impl PenProcessor {
             Some(state) => self.virtual_proximity = state,
             None if self.in_proximity && !self.virtual_proximity => {
                 out.pen.insert(0, key(KeyCode::BTN_TOOL_PEN, true));
-                out.pen.push(abs(Abs::ABS_X, self.x));
-                out.pen.push(abs(Abs::ABS_Y, self.y));
+                let (x, y) = self.cursor();
+                out.pen.push(abs(Abs::ABS_X, x));
+                out.pen.push(abs(Abs::ABS_Y, y));
                 self.virtual_proximity = true;
             }
             None => {}
@@ -744,6 +751,7 @@ impl PenProcessor {
                 Held::Native(k) => out.pen.push(key(k, false)),
                 Held::Mouse(k) => out.mouse.push(vec![key(k, false)]),
                 Held::Pending { at, .. } => {
+                    self.drag_offset = (at.0 - self.x, at.1 - self.y);
                     out.mouse.push(vec![abs(Abs::ABS_X, at.0), abs(Abs::ABS_Y, at.1), key(KeyCode::BTN_RIGHT, true)]);
                     out.mouse.push(vec![key(KeyCode::BTN_RIGHT, false)]);
                 }
@@ -791,7 +799,7 @@ impl PenProcessor {
             // With the tip down there is nothing to drag with the middle
             // button, so it is a plain right click.
             ButtonAction::RightOrHoldMiddle if self.tip => KeyCode::BTN_RIGHT,
-            ButtonAction::RightOrHoldMiddle => return Held::Pending { since: Instant::now(), at: (self.x, self.y) },
+            ButtonAction::RightOrHoldMiddle => return Held::Pending { since: Instant::now(), at: self.cursor() },
             ButtonAction::LeftClick => KeyCode::BTN_LEFT,
             ButtonAction::RightClick => KeyCode::BTN_RIGHT,
             ButtonAction::MiddleClick => KeyCode::BTN_MIDDLE,
@@ -810,7 +818,7 @@ impl PenProcessor {
             action => {
                 if let Some(action) = action.key_action() {
                     let mut extra = crate::pad::PadOutput::default();
-                    self.extra[index] = crate::pad::press(&action, (self.x, self.y), &mut extra);
+                    self.extra[index] = crate::pad::press(&action, self.cursor(), &mut extra);
                     self.extra_output(extra, out);
                 }
                 return Held::Nothing;
@@ -824,7 +832,26 @@ impl PenProcessor {
     /// must be moved under the pen before it clicks.
     fn at_pen(&self, ev: InputEvent) -> Vec<InputEvent> {
         if self.config.pen.mode == PenMode::Relative { vec![ev] }
-        else { vec![abs(Abs::ABS_X, self.x), abs(Abs::ABS_Y, self.y), ev] }
+        else {
+            let (x, y) = self.cursor();
+            vec![abs(Abs::ABS_X, x), abs(Abs::ABS_Y, y), ev]
+        }
+    }
+
+    /// Where the cursor goes for the pen's position: it waits at the press
+    /// while a right-or-middle button is undecided, and a drag starts there.
+    fn cursor(&self) -> (i32, i32) {
+        for held in [self.upper, self.lower] {
+            if let Held::Pending { at, .. } = held { return at; }
+        }
+        (self.x + self.drag_offset.0, self.y + self.drag_offset.1)
+    }
+
+    /// Lets the cursor go back to the pen once the drag is over. Called after
+    /// a frame is built, so the release still happens where the drag ended.
+    fn end_drag_offset(&mut self) {
+        let dragging = [self.upper, self.lower].iter().any(|h| matches!(h, Held::Pending { .. } | Held::Mouse(KeyCode::BTN_MIDDLE)));
+        if !dragging && !self.tip { self.drag_offset = (0, 0); }
     }
 
     fn delta_mm(&self, lx: i32, ly: i32) -> (f64, f64) {
@@ -1000,6 +1027,7 @@ impl PenProcessor {
             if moved || since.elapsed() >= wait {
                 out.mouse.push(vec![abs(Abs::ABS_X, at.0), abs(Abs::ABS_Y, at.1), key(KeyCode::BTN_MIDDLE, true)]);
                 *held = Held::Mouse(KeyCode::BTN_MIDDLE);
+                self.drag_offset = (at.0 - x, at.1 - y);
             }
         }
     }
@@ -1419,6 +1447,54 @@ mod tests {
         let up = p.process_frame(&[key(KeyCode::BTN_STYLUS, false)], None);
         assert_eq!(mouse_keys(&up), vec![(KeyCode::BTN_MIDDLE.0, 0)]);
         assert!(!p.state().mouse_held);
+    }
+
+    #[test]
+    fn a_middle_drag_carries_on_from_the_press_without_a_jump() {
+        let x = |out: &Output| has(&out.pen, EventType::ABSOLUTE, Abs::ABS_X.0);
+        let mut p = right_or_middle();
+        p.process_frame(&[key(KeyCode::BTN_STYLUS, true)], None);
+        assert_eq!(x(&p.process_frame(&pos(700, 500), None)), Some(500), "waits at the press");
+        assert_eq!(x(&p.process_frame(&pos(1500, 500), None)), Some(500), "the drag starts at the press");
+        assert_eq!(x(&p.process_frame(&pos(1510, 500), None)), Some(510), "and follows the pen from there");
+        let mut last = pos(1520, 500);
+        last.push(key(KeyCode::BTN_STYLUS, false));
+        assert_eq!(x(&p.process_frame(&last, None)), Some(520), "released where the drag ended");
+        assert_eq!(x(&p.process_frame(&pos(1521, 500), None)), Some(1521), "then back under the pen");
+    }
+
+    #[test]
+    fn a_tap_that_drifts_clicks_and_stays_at_the_press() {
+        let mut p = right_or_middle();
+        p.process_frame(&[key(KeyCode::BTN_STYLUS, true)], None);
+        let mut up = pos(600, 500);
+        up.push(key(KeyCode::BTN_STYLUS, false));
+        let out = p.process_frame(&up, None);
+        assert_eq!(has(&out.pen, EventType::ABSOLUTE, Abs::ABS_X.0), Some(500));
+        assert_eq!(out.mouse[0], vec![abs(Abs::ABS_X, 500), abs(Abs::ABS_Y, 500), key(KeyCode::BTN_RIGHT, true)]);
+        assert_eq!(has(&p.process_frame(&pos(601, 500), None).pen, EventType::ABSOLUTE, Abs::ABS_X.0), Some(601));
+    }
+
+    #[test]
+    fn mouse_and_relative_modes_start_the_middle_drag_at_the_press() {
+        let mut p = right_or_middle();
+        p.config.pen.mode = PenMode::Mouse;
+        p.process_frame(&[key(KeyCode::BTN_STYLUS, true)], None);
+        let start = p.process_frame(&pos(1500, 500), None);
+        assert_eq!(has(&start.mouse[0], EventType::ABSOLUTE, Abs::ABS_X.0), Some(500));
+        assert_eq!(mouse_keys(&start), vec![(KeyCode::BTN_MIDDLE.0, 1)]);
+        assert_eq!(has(&p.process_frame(&pos(1510, 500), None).mouse[0], EventType::ABSOLUTE, Abs::ABS_X.0), Some(510));
+
+        let mut p = right_or_middle();
+        p.config.pen.mode = PenMode::Relative;
+        p.process_frame(&pos(500, 500), None);
+        p.process_frame(&[key(KeyCode::BTN_STYLUS, true)], None);
+        let moved = |out: &Output| out.mouse.iter().flatten().any(|e| e.event_type() == EventType::RELATIVE);
+        assert!(!moved(&p.process_frame(&pos(700, 500), None)), "waits at the press");
+        let start = p.process_frame(&pos(1500, 500), None);
+        assert_eq!(mouse_keys(&start), vec![(KeyCode::BTN_MIDDLE.0, 1)]);
+        assert!(!moved(&start));
+        assert!(moved(&p.process_frame(&pos(1600, 500), None)));
     }
 
     #[test]
