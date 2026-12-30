@@ -66,9 +66,10 @@ pub const PEN: egui::ImageSource<'static> =
 pub const TABLET: egui::ImageSource<'static> =
     egui::include_image!("../../../assets/devices/intuos-s.png");
 pub const LOGO: egui::ImageSource<'static> = egui::include_image!("../../../assets/app-icon.png");
-/// Classic navigation glyph: Devices, Shortcuts, Settings, then the sidebar pages.
+/// Classic navigation glyph: Devices, Shortcuts, Settings, then the sidebar
+/// pages (the mouse page uses the mouse mode glyph).
 pub fn icon(index: usize) -> egui::ImageSource<'static> {
-    const NAMES: [&str; 8] = [
+    const NAMES: [&str; 9] = [
         "nav-devices",
         "nav-shortcuts",
         "nav-settings",
@@ -77,6 +78,7 @@ pub fn icon(index: usize) -> egui::ImageSource<'static> {
         "nav-mapping",
         "nav-display-toggle",
         "nav-touch",
+        "mode-mouse",
     ];
     crate::icons::source(NAMES[index])
 }

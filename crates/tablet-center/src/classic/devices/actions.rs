@@ -196,6 +196,18 @@ pub(super) fn apply(c: &mut Config, s: &State, a: tablet_config::KeyAction) {
             }
             return;
         }
+        if let Some(button) = puck_button(i) {
+            // Puck buttons are global: app profiles only change the pen.
+            let buttons = &mut c.puck.buttons;
+            let defaults = tablet_config::puck_default_buttons();
+            while buttons.len() < defaults.len() {
+                buttons.push(defaults[buttons.len()].clone());
+            }
+            if let Some(b) = buttons.get_mut(button) {
+                *b = a;
+            }
+            return;
+        }
         if is_pen(i) {
             let pen = if let Some(i) = s.app {
                 &mut c.apps[i].pen
@@ -270,6 +282,11 @@ pub(super) fn actions(ui: &mut Ui, l: &Locale, c: &mut Config, s: &mut State, sl
                     .map(|item| crate::classic::shortcuts::item_label(l, item))
                     .unwrap_or_default();
                 (l.t(crate::classic::shortcuts::title(menu)), entry)
+            } else if let Some(button) = puck_button(index) {
+                (
+                    l.t(tablet_config::PUCK_BUTTON_NAMES[button]),
+                    action_label(&c.puck.button(button)),
+                )
             } else if s.panel_keys {
                 let keys = s.app.map_or(&c.express_keys, |i| &c.apps[i].express_keys);
                 (
@@ -439,6 +456,30 @@ pub(super) fn actions(ui: &mut Ui, l: &Locale, c: &mut Config, s: &mut State, sl
                 ("disabled", "Disabled"),
             ],
         );
+    }
+    if s.menu.is_none() && s.selected.and_then(puck_button).is_some() {
+        // The puck has no tip or pressure: no pen gestures or pressure tools.
+        groups[0] = (
+            "Recommended",
+            &[
+                ("left_click", "Click"),
+                ("right_click", "Right click"),
+                ("middle_click", "Middle click"),
+                ("back", "Back"),
+                ("forward", "Forward"),
+                ("display_toggle", "Display toggle"),
+                ("disabled", "Disabled"),
+            ],
+        );
+        groups[3] = (
+            "Tablet",
+            &[
+                ("display_toggle", "Display toggle"),
+                ("mode_toggle", "Mode toggle"),
+                ("pen_mouse_toggle", "Pen/Mouse toggle"),
+            ],
+        );
+        groups.pop();
     }
     if s.menu.is_some() {
         groups[0] = (
@@ -1200,6 +1241,9 @@ pub(super) fn current_action(c: &Config, s: &State) -> serde_json::Value {
             .get(index)
             .and_then(|item| serde_json::to_value(&item.action).ok())
             .unwrap_or_default();
+    }
+    if let Some(button) = puck_button(index) {
+        return serde_json::to_value(c.puck.button(button)).unwrap_or_default();
     }
     if !is_pen(index) {
         let keys = if let Some(i) = s.app {

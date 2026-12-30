@@ -254,6 +254,25 @@ pub mod control_layout {
     pub const FIELD_RADIUS: u8 = 8;
 }
 
+/// Mouse (puck) page: a column of cards like the mapping page, beside the
+/// actions panel on the right.
+pub mod puck_layout {
+    /// Widest the card column grows.
+    pub const COLUMN_MAX: f32 = 560.0;
+    /// Gap between the column and the open actions panel.
+    pub const PANEL_GAP: f32 = 24.0;
+    pub const BUTTON_ROW: f32 = 44.0;
+    pub const BUTTON_ICON: f32 = 20.0;
+    /// Button name left of its action, from the icon's left edge.
+    pub const BUTTON_NAME_LEFT: f32 = 32.0;
+    pub const RADIO_STEP: f32 = 29.0;
+    pub const HINT_HEIGHT: f32 = 50.0;
+    pub const SLIDER_WIDTH: f32 = 320.0;
+    /// One slider with its end labels, plus the gap to the next.
+    pub const SLIDER_HEIGHT: f32 = 100.0;
+    pub const CARD_BOTTOM: f32 = 18.0;
+}
+
 /// First-run modal: two option cards, each a picture beside its text.
 pub mod first_run_layout {
     pub const WIDTH: f32 = 620.0;
