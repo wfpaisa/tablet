@@ -798,3 +798,11 @@ Pendiente: después de instalar hay que reiniciar la app a mano.
 - Pendiente: probar con el puck físico (falta una grabación con el botón de
   la rueda y con el puck levantado de la tableta) y las etiquetas OLED de
   las ExpressKeys.
+
+## Clic derecho o central sin salto
+
+- Con «Clic derecho; mantén presionado para clic central», el cursor espera
+  en el punto donde se pulsó el botón hasta que se decide el clic. El
+  arrastre central arranca ahí y sigue al lápiz con ese desfase; al soltar,
+  el cursor vuelve bajo el lápiz con el siguiente movimiento.
+- Probado con una Intuos S física.
